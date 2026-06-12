@@ -1,0 +1,102 @@
+name: CI/CD Pipeline — Frozen POS
+
+on:
+  push:
+    branches: [dev-adi, staging, main]
+  pull_request:
+    branches: [staging, main]
+
+jobs:
+  # ─────────────────────────────────────────
+  # JOB 1: VALIDATE (GitHub-hosted, cepat)
+  # ─────────────────────────────────────────
+  validate:
+    name: 🔍 Validate Config
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required files
+        run: |
+          test -f AGENTS.md
+          test -f SESSION_RULES.md
+          test -f .env.production.example
+          test -f DEPLOYMENT.md
+
+      - name: Validate docker-compose syntax
+        run: |
+          docker compose -f docker-compose.dev.yml config --quiet
+          docker compose -f docker-compose.prod.yml config --quiet
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+          REDIS_PASSWORD: test
+          JWT_SECRET: test-secret-32chars-minimum-here
+          JWT_EXPIRATION: 72
+          ALLOWED_ORIGINS: "http://localhost:5173"
+          VITE_API_BASE_URL: /api
+
+  # ─────────────────────────────────────────
+  # JOB 2: DEPLOY (Hanya jalan jika push ke branch main)
+  # ─────────────────────────────────────────
+  deploy:
+    name: 🚀 Deploy to Production (VPS)
+    runs-on: [self-hosted, vps]
+    needs: validate
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pre-deploy backup
+        run: |
+          if [ -f "scripts/backup.sh" ]; then
+            bash scripts/backup.sh quick || true
+          fi
+
+      - name: Pull and deploy production containers
+        run: |
+          # Pindah ke directory live production di VPS
+          cd /opt/frozen-pos/frelence
+          
+          # Pull repositori terbaru untuk deployment, api, dan frontend
+          git pull origin main
+          
+          if [ -d "frozen-pos-api" ]; then
+            cd frozen-pos-api && git pull origin main && cd ..
+          fi
+          
+          if [ -d "frozen-pos-frontend" ]; then
+            cd frozen-pos-frontend && git pull origin main && cd ..
+          fi
+          
+          # Jalankan docker compose build & up
+          docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+
+      - name: Post-deployment Health Check
+        run: |
+          echo "Menunggu container production stabil..."
+          sleep 10
+          
+          # Check backend health
+          curl -sf http://localhost:8080/api/v1/health && echo "✅ API Production OK" || (echo "❌ API Production Gagal!" && exit 1)
+          
+          # Check frontend static assets serving
+          curl -sf http://localhost/ | grep -q -i "frozen" && echo "✅ Frontend Production OK" || (echo "❌ Frontend Production Gagal!" && exit 1)
+
+      - name: Generate deployment report
+        if: always()
+        run: |
+          python3 scripts/generate_deploy_report.py \
+            --commit "${{ github.sha }}" \
+            --branch "${{ github.ref_name }}" \
+            --actor "${{ github.actor }}" \
+            --status "${{ job.status }}"
+
+      - name: Upload deployment report artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deploy-report-${{ github.sha }}
+          path: reports/deploy/
+          retention-days: 90
