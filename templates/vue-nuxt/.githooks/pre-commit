@@ -1,0 +1,30 @@
+#!/bin/bash
+# ==============================================================================
+# pre-commit hook — GATE lint dan typecheck
+# Commit DITOLAK jika ada error lint atau typecheck.
+# ==============================================================================
+
+set -e
+
+echo -e "\033[0;34m🔍 [pre-commit] Menjalankan npm run lint...\033[0m"
+
+# Jalankan lint
+if ! npm run lint; then
+    echo -e "\033[0;31m❌ npm run lint GAGAL. Commit DITOLAK.\033[0m"
+    echo -e "\033[0;33m   Perbaiki error lint di atas, lalu commit ulang.\033[0m"
+    echo -e "\033[0;33m   (bypass darurat: git commit --no-verify — HANYA human)\033[0m"
+    exit 1
+fi
+
+echo -e "\033[0;34m🔍 [pre-commit] Menjalankan npm run typecheck...\033[0m"
+
+# Jalankan typecheck
+if ! npm run typecheck; then
+    echo -e "\033[0;31m❌ npm run typecheck GAGAL. Commit DITOLAK.\033[0m"
+    echo -e "\033[0;33m   Perbaiki error typecheck di atas, lalu commit ulang.\033[0m"
+    echo -e "\033[0;33m   (bypass darurat: git commit --no-verify — HANYA human)\033[0m"
+    exit 1
+fi
+
+echo -e "\033[0;32m✅ Semua pengecekan lulus. Commit diizinkan.\033[0m"
+exit 0
