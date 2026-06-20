@@ -70,6 +70,15 @@ echo -e "${BLUE}============================================================${NC
 echo -e "${BLUE}        ${BANNER_NAME} — VIBE CODING WIZARD              ${NC}"
 echo -e "${BLUE}============================================================${NC}"
 
+# C6 — Pre-flight check (disk, network, tools)
+if [ -x "$SCRIPT_DIR/scripts/preflight-check.sh" ]; then
+    bash "$SCRIPT_DIR/scripts/preflight-check.sh" || {
+        echo -e "${RED}❌ Pre-flight check gagal. Fix issue di atas sebelum lanjut.${NC}"
+        exit 1
+    }
+    echo ""
+fi
+
 CURRENT_BRANCH=$(git branch --show-current 2>/dev/null || echo "unknown")
 
 # =============================================================================
