@@ -73,6 +73,17 @@ echo -e "${BLUE}============================================================${NC
 CURRENT_BRANCH=$(git branch --show-current 2>/dev/null || echo "unknown")
 
 # =============================================================================
+# 0b. DETECT STACK SEKALI DI AWAL (B5 + B6 — dipakai step 1 dan step 3)
+# =============================================================================
+DETECTED_STACK=""
+if [ -x "$SCRIPT_DIR/scripts/detect-stack.sh" ]; then
+    DETECTED_STACK=$(bash "$SCRIPT_DIR/scripts/detect-stack.sh" 2>/dev/null || echo "")
+fi
+if [ -z "$DETECTED_STACK" ] || [ "$DETECTED_STACK" = "unknown" ]; then
+    DETECTED_STACK=""
+fi
+
+# =============================================================================
 # 1. CONVENTIONAL COMMIT & SEMVER WIZARD
 # =============================================================================
 echo -e "\n${YELLOW}[1/5] Mengatur Commit & Versi Rilis (SemVer)...${NC}"
@@ -282,13 +293,10 @@ echo -e "\n${YELLOW}[3/5] Menjalankan Integrasi Test & Coverage...${NC}"
 TESTS_PASSED=true
 mkdir -p reports/test reports/security
 
-# --- B6: Pakai detect-stack.sh + read-stack.sh (plugin registry) ---
-DETECTED_STACK=""
-if [ -x "$SCRIPT_DIR/scripts/detect-stack.sh" ]; then
-    DETECTED_STACK=$(bash "$SCRIPT_DIR/scripts/detect-stack.sh" 2>/dev/null || echo "")
-fi
+# B6: DETECTED_STACK sudah di-set di section 0b (atas script)
+# Tidak perlu detect ulang di sini
 
-if [ -z "$DETECTED_STACK" ] || [ "$DETECTED_STACK" = "unknown" ]; then
+if [ -z "$DETECTED_STACK" ]; then
     echo -e "${YELLOW}Tidak ada stack yang terdeteksi dari manifest.${NC}"
     echo -e "${YELLOW}Melewati tahap pengujian.${NC}"
 else
