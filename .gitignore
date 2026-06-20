@@ -94,3 +94,6 @@ coverage/
 htmlcov/
 .lcov*
 .nyc_output
+
+# Vendored bats-core (install via npm or git clone lokal saja)
+/vendor/
