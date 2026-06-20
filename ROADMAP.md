@@ -42,10 +42,18 @@ Jika pengujian sukses, konfirmasi persetujuan push dengan mengetik **`y`**.
 * Runner VPS melakukan *auto-pull* dan me-restart container produksi secara aman tanpa downtime (~20 detik).
 
 ### 6️⃣ Langkah 6: Verifikasi Hasil Rilis & Laporan (Monitor)
-Periksa laporan pengujian yang dihasilkan:
-* Dasbor Pengujian lokal: `reports/test/index.html`
+Periksa laporan pengujian yang dihasilkan secara lokal:
+* Dasbor Pengujian: `reports/test/index.html` (di-generate otomatis dari `result.json`)
 * Laporan Audit Keamanan: `reports/security/`
 Buka dasbor aplikasi di browser produksi untuk memastikan fitur baru berjalan dengan sempurna.
+
+> **Catatan sejak v2.0.0:** Laporan deployment (`reports/deploy/`) di-generate di GitHub Actions runner VPS, **bukan** otomatis ter-pull ke lokal. Untuk mengunduh artifact deployment:
+>
+> ```bash
+> gh run download <run-id> -n deploy-report-<commit-sha> -D reports/deploy/
+> ```
+>
+> Lihat daftar run dengan `gh run list --workflow=CI/CD\ Pipeline`.
 
 ---
 

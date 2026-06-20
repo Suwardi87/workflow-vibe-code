@@ -55,10 +55,17 @@ Semua commit wajib mengikuti format **Conventional Commits** secara konsisten me
 | :--- | :--- | :--- | :--- |
 | `feat` | Penambahan fitur baru | `feat(auth): tambah login MFA` | Minor (`1.0.0` -> `1.1.0`) |
 | `fix` | Perbaikan bug/error | `fix(pos): atasi struk terpotong` | Patch (`1.1.0` -> `1.1.1`) |
-| `docs` | Perubahan dokumentasi | `docs: perbarui panduan setup` | Tidak ada |
+| `perf` | Optimasi performa tanpa ubah fungsi | `perf(db): index query user` | Patch |
 | `refactor` | Restrukturisasi kode tanpa merubah fungsi | `refactor(db): optimasi query index` | Tidak ada |
+| `revert` | Membatalkan commit sebelumnya | `revert: hapus fitur X` | Tidak ada |
+| `docs` | Perubahan dokumentasi | `docs: perbarui panduan setup` | Tidak ada |
 | `test` | Menambah/memperbaiki unit test | `test(api): tambah uji login` | Tidak ada |
+| `style` | Formatting, whitespace, semicolon | `style: format dengan prettier` | Tidak ada |
+| `build` | Sistem build / dependency eksternal | `build: upgrade webpack ke v5` | Tidak ada |
+| `ci` | Konfigurasi CI/CD pipeline | `ci: tambah job lint` | Tidak ada |
 | `chore` | Update build, package dependency, dll | `chore: update lodash version` | Tidak ada |
+
+> **Catatan:** Script `workflow-vibe-code.sh` v2.0.0 hanya punya 6 tipe di menu interaktif (feat/fix/docs/refactor/test/chore). Tipe lain (`perf`, `revert`, `style`, `build`, `ci`) akan di-handle sebagai `chore` (no version bump). Untuk pakai tipe lain dengan version bump yang sesuai, edit manual `VERSION` setelah commit, atau tunggu Phase B9 yang akan menambahkan semua 11 tipe ke menu script.
 
 ---
 

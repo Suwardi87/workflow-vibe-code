@@ -90,6 +90,35 @@ Jika script mendeteksi adanya kegagalan pada unit test setelah commit dibuat, An
 
 Setelah script selesai berjalan, laporan pengujian disimpan secara lokal (diabaikan oleh `.gitignore` agar tidak mengotori repositori):
 
-* **`reports/test/index.html`:** Laporan visual hasil uji coba test suite (dilengkapi grafik kelulusan dan durasi).
-* **`reports/security/backend-security.html`:** Hasil pemindaian kode menggunakan `gosec`.
-* **`reports/security/frontend-security.html`:** Hasil audit kerentanan pustaka pihak ketiga menggunakan `npm-audit-html`.
+* **`reports/test/index.html`:** Laporan visual hasil uji coba test suite (dilengkapi grafik kelulusan dan durasi). Di-generate oleh `scripts/generate_test_report.py` dari data `reports/test/result.json` yang ditulis oleh `scripts/collect-test-result.sh`.
+* **`reports/security/backend-security.html`:** Hasil pemindaian kode menggunakan `gosec` (Go) atau `bandit` (Python).
+* **`reports/security/frontend-security.html`:** Hasil audit kerentanan pustaka pihak ketiga menggunakan `npm-audit-html` (Node.js/Next.js/Vue/Expo).
+
+> **Catatan P0 (v2.0.0):** Untuk stack yang belum punya adapter per-stack (jest-junit, pytest-json, dll), `result.json` berisi placeholder counts. Real adapter per stack akan ditambahkan di Phase B3.
+
+---
+
+## ⚙️ Konfigurasi via `config.env`
+
+Sejak v2.0.0, branding & deployment path dibaca dari `config.env` di root project. Anda bisa override tanpa edit file ter-track:
+
+```bash
+cp config.env config.local.env
+# Edit config.local.env sesuai project Anda
+```
+
+Field yang tersedia:
+
+| Field | Default | Fungsi |
+|---|---|---|
+| `PROJECT_NAME` | `Vibe Code Workflow` | Nama project (untuk dokumentasi) |
+| `BANNER_NAME` | sama dengan PROJECT_NAME | Banner wizard `workflow-vibe-code.sh` |
+| `DEPLOY_PATH` | `/opt/frozen-pos` | Path deploy di VPS (diakses CI deploy job) |
+| `DEPLOY_SUBREPOS` | (kosong) | Daftar sub-repo yang di-pull saat deploy |
+| `PROTECTED_BRANCHES` | `main master production` | Branch yang butuh `ALLOW_PROTECTED_PUSH=1` |
+| `CI_TRIGGER_BRANCHES` | `staging main` | Branch yang memicu GitHub Actions |
+| `HEALTH_ENDPOINT` | `http://localhost:8080/api/v1/health` | URL health check post-deploy (kosongkan untuk skip) |
+| `HEALTH_GREP_STRING` | (kosong) | String yang dicari di response health |
+| `SUPPORTED_STACKS` | (auto-detect) | Stack yang didukung framework |
+
+`config.local.env` di-ignore git, sehingga aman untuk override lokal tanpa mengubah default yang ter-track.

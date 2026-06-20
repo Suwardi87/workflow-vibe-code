@@ -92,3 +92,26 @@ Setiap kali Anda membuat proyek baru menggunakan perintah `/scaffold <stack> <na
      ```
 3. **Mulai Koding:**
    Anda sekarang dapat mulai koding secara aman dengan alur `./workflow-vibe-code.sh`!
+
+---
+
+## ⚙️ Konfigurasi Project (Opsional tapi Direkomendasikan)
+
+Sebelum mulai koding, sesuaikan branding & path deployment di `config.env`:
+
+```bash
+# Edit config.env di root project Anda
+nano config.env
+```
+
+Field penting:
+- `PROJECT_NAME` — nama project untuk banner wizard
+- `DEPLOY_PATH` — path deploy di VPS (default: `/opt/frozen-pos`)
+- `PROTECTED_BRANCHES` — branch yang butuh konfirmasi push
+- `HEALTH_ENDPOINT` — URL health check post-deploy
+
+Untuk override lokal tanpa edit file ter-track:
+```bash
+cp config.env config.local.env
+# Edit config.local.env (di-ignore git)
+```

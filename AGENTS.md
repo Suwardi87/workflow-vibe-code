@@ -5,6 +5,8 @@
 - Start small, ship fast, iterate. Never ask AI to "plan everything upfront."
 - Treat AI output as a draft — review, test, refine in tight loops.
 
+> **Catatan per-stack:** Untuk stack mobile (Flutter/Expo), alur kerja yang lebih ketat dengan 2x plan review tersedia di `templates/<stack>/WORKFLOW.md`. Opsional — pakai kalau team butuh disiplin plan-then-execute yang lebih dari default.
+
 ## Workflow Stages
 
 ### 1. Describe (Human)
