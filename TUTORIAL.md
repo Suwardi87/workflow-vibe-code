@@ -21,13 +21,14 @@ Anda tulis kode  →  ./workflow-vibe-code.sh  →  otomatis:
 
 ---
 
-## 📦 Stack yang Didukung (6)
+## 📦 Stack yang Didukung (7)
 
 | Stack | Untuk | Contoh Project |
 |---|---|---|
 | **nextjs** | Web app SSR/SSG | Landing page, dashboard |
 | **vue-nuxt** | Web app Vue | Admin panel, e-commerce |
 | **node-api** | Backend REST/GraphQL | API server, microservice |
+| **go** | Backend Go (Clean Arch) | High-perf API, microservice |
 | **python** | Backend FastAPI/Django | API, ML serving |
 | **mobile-expo** | Mobile cross-platform | App iOS + Android |
 | **flutter** | Mobile cross-platform | App iOS + Android (Dart) |

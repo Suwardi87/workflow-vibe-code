@@ -23,6 +23,7 @@ Proyek Go menggunakan pola **Clean Architecture** dengan arah ketergantungan:
   1. `*_repository.go` (Definisi struct dan fungsi utama)
   2. `*_query.go` (Konstanta SQL Query)
   3. `*_helper.go` (Fungsi pemetaan struct database ke domain)
+* **Test Coverage:** Pakai `go test -cover ./...` SEKALI saja — dapat status + coverage dari output yang sama. Jangan double-run untuk coverage.
 
 ---
 

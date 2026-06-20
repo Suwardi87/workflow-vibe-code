@@ -1,0 +1,13 @@
+#!/bin/bash
+# pre-commit hook — GATE go vet (sesuai manifest LINT_CMD)
+set -e
+
+echo -e "\033[0;34m🔍 [pre-commit] Menjalankan go vet...\033[0m"
+
+if ! go vet ./...; then
+    echo -e "\033[0;31m❌ go vet GAGAL. Commit DITOLAK.\033[0m"
+    exit 1
+fi
+
+echo -e "\033[0;32m✅ Semua pengecekan lulus. Commit diizinkan.\033[0m"
+exit 0
