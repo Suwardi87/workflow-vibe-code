@@ -1,0 +1,15 @@
+# Dependencies (jangan commit node_modules)
+.opencode/node_modules/
+.opencode/package-lock.json
+.opencode/bun.lock
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Local config (jangan commit override lokal)
+config.local.env
+.restore-point
+
+# Reports lokal
+/reports/
