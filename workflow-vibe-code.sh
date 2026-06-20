@@ -212,78 +212,74 @@ else
 fi
 
 # =============================================================================
-# 3. TEST SUITE & COVERAGE (auto-detect stack)
+# 3. TEST SUITE & COVERAGE (B6 — auto-detect via stack.env manifest)
 # =============================================================================
 echo -e "\n${YELLOW}[3/5] Menjalankan Integrasi Test & Coverage...${NC}"
 TESTS_PASSED=true
 mkdir -p reports/test reports/security
 
-echo -e "${BLUE}Mendeteksi stack proyek...${NC}"
+# --- B6: Pakai detect-stack.sh + read-stack.sh (plugin registry) ---
+DETECTED_STACK=""
+if [ -x "$SCRIPT_DIR/scripts/detect-stack.sh" ]; then
+    DETECTED_STACK=$(bash "$SCRIPT_DIR/scripts/detect-stack.sh" 2>/dev/null || echo "")
+fi
 
-# --- Flutter ---
-if [ -f "pubspec.yaml" ]; then
-    echo -e "${BLUE}Stack Flutter terdeteksi.${NC}"
-    flutter pub get >/dev/null 2>&1 || true
-    echo -e "${BLUE}Menjalankan flutter analyze...${NC}"
-    flutter analyze || TESTS_PASSED=false
-    echo -e "${BLUE}Menjalankan flutter test...${NC}"
-    flutter test || TESTS_PASSED=false
-
-# --- Node.js ---
-elif [ -f "package.json" ]; then
-    echo -e "${BLUE}Stack Node.js terdeteksi.${NC}"
-    npm ci >/dev/null 2>&1 || npm install >/dev/null 2>&1 || true
-
-    # A6.K1(b) — Removed dead clause `[ -f "npm-audit-html" ]`
-    if npm list npm-audit-html >/dev/null 2>&1; then
-        npm audit --json > reports/security/npm-audit.json 2>/dev/null || true
-        npx npm-audit-html --input reports/security/npm-audit.json --output reports/security/frontend-security.html &>/dev/null || true
-    fi
-
-    echo -e "${BLUE}Menjalankan npm run lint...${NC}"
-    npm run lint || TESTS_PASSED=false
-    echo -e "${BLUE}Menjalankan npm run typecheck...${NC}"
-    npm run typecheck || TESTS_PASSED=false
-    echo -e "${BLUE}Menjalankan npm test...${NC}"
-    npm test || TESTS_PASSED=false
-
-# --- Go ---
-elif [ -f "go.mod" ]; then
-    echo -e "${BLUE}Stack Go terdeteksi.${NC}"
-    go mod download >/dev/null 2>&1 || true
-    echo -e "${BLUE}Menjalankan go vet...${NC}"
-    go vet ./... || TESTS_PASSED=false
-    echo -e "${BLUE}Menjalankan go test (dengan coverage)...${NC}"
-    # Run once with -cover to get both status and coverage in single pass
-    COVERAGE_OUTPUT=$(go test -cover ./... 2>&1 | tee /dev/stderr | grep -o -E '[0-9]+\.[0-9]+% of statements' | head -n 1 || echo "0.0%")
-    # Re-check status because tee may mask exit code
-    if ! go test ./... >/dev/null 2>&1; then
-        TESTS_PASSED=false
-    fi
-    echo -e "${GREEN}✓ Go Coverage: ${COVERAGE_OUTPUT:-0.0%}${NC}"
-
-# --- Python ---
-elif [ -f "pyproject.toml" ] || [ -f "requirements.txt" ]; then
-    echo -e "${BLUE}Stack Python terdeteksi.${NC}"
-    # Conditional install: pyproject.toml vs requirements.txt
-    if [ -f "pyproject.toml" ]; then
-        pip install -e .[dev] >/dev/null 2>&1 || true
-    else
-        pip install -r requirements.txt >/dev/null 2>&1 || true
-    fi
-
-    if command -v ruff >/dev/null 2>&1; then
-        echo -e "${BLUE}Menjalankan ruff check...${NC}"
-        ruff check . || TESTS_PASSED=false
-    fi
-    if command -v pytest >/dev/null 2>&1; then
-        echo -e "${BLUE}Menjalankan pytest...${NC}"
-        pytest || TESTS_PASSED=false
-    fi
-
-else
-    echo -e "${YELLOW}Tidak ada stack yang terdeteksi (tidak ada pubspec.yaml, package.json, go.mod, atau requirements.txt/pyproject.toml).${NC}"
+if [ -z "$DETECTED_STACK" ] || [ "$DETECTED_STACK" = "unknown" ]; then
+    echo -e "${YELLOW}Tidak ada stack yang terdeteksi dari manifest.${NC}"
     echo -e "${YELLOW}Melewati tahap pengujian.${NC}"
+else
+    # Load stack manifest
+    STACK_FILE="$SCRIPT_DIR/templates/$DETECTED_STACK/stack.env"
+    if [ ! -f "$STACK_FILE" ]; then
+        echo -e "${RED}❌ Manifest tidak ditemukan untuk stack '$DETECTED_STACK': $STACK_FILE${NC}"
+        exit 1
+    fi
+
+    # shellcheck disable=SC1090,SC1091
+    set -a; source "$STACK_FILE"; set +a
+
+    echo -e "${GREEN}✓ Stack terdeteksi: ${DISPLAY_NAME:-$DETECTED_STACK}${NC}"
+
+    # --- Package manager install (B4 — detect dari lockfile) ---
+    if [ -n "${PACKAGE_MANAGER_DETECT:-}" ]; then
+        INSTALL_RAN=false
+        # Format: "<lockfile>:<cmd> <lockfile>:<cmd> ..."
+        for pair in $PACKAGE_MANAGER_DETECT; do
+            lockfile="${pair%%:*}"
+            cmd="${pair#*:}"
+            if [ -f "$lockfile" ] && [ "$INSTALL_RAN" = "false" ]; then
+                echo -e "${BLUE}Menjalankan $cmd (lockfile: $lockfile)...${NC}"
+                eval "$cmd" >/dev/null 2>&1 || true
+                INSTALL_RAN=true
+            fi
+        done
+        # Fallback kalau tidak ada lockfile yang cocok
+        if [ "$INSTALL_RAN" = "false" ] && [ -n "${PACKAGE_MANAGER_FALLBACK:-}" ]; then
+            echo -e "${BLUE}Menjalankan $PACKAGE_MANAGER_FALLBACK...${NC}"
+            eval "$PACKAGE_MANAGER_FALLBACK" >/dev/null 2>&1 || true
+        fi
+    elif [ -n "${PACKAGE_MANAGER_FALLBACK:-}" ]; then
+        echo -e "${BLUE}Menjalankan $PACKAGE_MANAGER_FALLBACK...${NC}"
+        eval "$PACKAGE_MANAGER_FALLBACK" >/dev/null 2>&1 || true
+    fi
+
+    # --- Lint ---
+    if [ -n "${LINT_CMD:-}" ]; then
+        echo -e "${BLUE}Menjalankan LINT_CMD: $LINT_CMD...${NC}"
+        eval "$LINT_CMD" || TESTS_PASSED=false
+    fi
+
+    # --- Typecheck (opsional, beberapa stack tidak punya) ---
+    if [ -n "${TYPECHECK_CMD:-}" ]; then
+        echo -e "${BLUE}Menjalankan TYPECHECK_CMD: $TYPECHECK_CMD...${NC}"
+        eval "$TYPECHECK_CMD" || TESTS_PASSED=false
+    fi
+
+    # --- Test ---
+    if [ -n "${TEST_CMD:-}" ]; then
+        echo -e "${BLUE}Menjalankan TEST_CMD: $TEST_CMD...${NC}"
+        eval "$TEST_CMD" || TESTS_PASSED=false
+    fi
 fi
 
 # =============================================================================
@@ -337,35 +333,23 @@ fi
 # =============================================================================
 echo -e "\n${YELLOW}[4/5] Menjalankan Security Scan & Verifikasi Build...${NC}"
 
-if [ -f "pubspec.yaml" ]; then
-    echo -e "${GREEN}✓ Flutter security check selesai (melalui flutter analyze).${NC}"
-elif [ -f "package.json" ]; then
-    if command -v npm >/dev/null 2>&1; then
-        echo -e "${BLUE}Menjalankan npm audit...${NC}"
-        npm audit --json > reports/security/npm-audit.json 2>/dev/null || true
-        if command -v npx >/dev/null 2>&1 && [ -f "reports/security/npm-audit.json" ]; then
-            npx npm-audit-html --input reports/security/npm-audit.json --output reports/security/frontend-security.html &>/dev/null || true
-        fi
-        echo -e "${GREEN}✓ npm audit selesai.${NC}"
+if [ -n "${DETECTED_STACK:-}" ] && [ "$DETECTED_STACK" != "unknown" ]; then
+    # B6: Pakai manifest field SECURITY_AUDIT_CMD + SECURITY_HTML_CMD + SECURITY_EXTRA_CMD
+    if [ -n "${SECURITY_AUDIT_CMD:-}" ]; then
+        echo -e "${BLUE}Menjalankan security audit: $SECURITY_AUDIT_CMD...${NC}"
+        eval "$SECURITY_AUDIT_CMD" 2>/dev/null || true
     fi
-elif [ -f "go.mod" ]; then
-    if command -v gosec >/dev/null 2>&1; then
-        echo -e "${BLUE}Menjalankan gosec...${NC}"
-        gosec -fmt=html -out=reports/security/backend-security.html ./... &>/dev/null || true
-        echo -e "${GREEN}✓ gosec selesai.${NC}"
-    else
-        echo -e "${YELLOW}gosec tidak terinstal. Skip Go security scan.${NC}"
+    if [ -n "${SECURITY_HTML_CMD:-}" ]; then
+        echo -e "${BLUE}Membuat HTML report security...${NC}"
+        eval "$SECURITY_HTML_CMD" &>/dev/null || true
     fi
-elif [ -f "pyproject.toml" ] || [ -f "requirements.txt" ]; then
-    if command -v bandit >/dev/null 2>&1; then
-        echo -e "${BLUE}Menjalankan bandit...${NC}"
-        bandit -r . -f html -o reports/security/backend-security.html &>/dev/null || true
-        echo -e "${GREEN}✓ bandit selesai.${NC}"
-    elif command -v safety >/dev/null 2>&1; then
-        echo -e "${BLUE}Menjalankan safety check...${NC}"
-        safety check --full-report > reports/security/backend-security.html 2>/dev/null || true
-        echo -e "${GREEN}✓ safety check selesai.${NC}"
+    if [ -n "${SECURITY_EXTRA_CMD:-}" ]; then
+        echo -e "${BLUE}Menjalankan security extra (bandit/safety/etc)...${NC}"
+        eval "$SECURITY_EXTRA_CMD" 2>/dev/null || true
     fi
+    echo -e "${GREEN}✓ Security scan selesai untuk stack: ${DISPLAY_NAME:-$DETECTED_STACK}${NC}"
+else
+    echo -e "${YELLOW}Tidak ada stack terdeteksi — skip security scan.${NC}"
 fi
 
 echo -e "${GREEN}✓ Scan keamanan dan build compile selesai.${NC}"
