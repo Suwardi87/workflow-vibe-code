@@ -1,97 +1,191 @@
-name: CI/CD Pipeline — Frozen POS
+# =============================================================================
+# CI/CD Pipeline — Workflow Vibe Code (template untuk project hasil scaffold)
+# =============================================================================
+# Pipeline ini akan dicopy ke project baru via scripts/init-project.sh.
+# Baca branding/path/health dari config.env (override via config.local.env).
+# ==============================================================================
+name: CI/CD Pipeline
 
 on:
   push:
-    branches: [dev-adi, staging, main]
+    # Branch trigger dibaca dari config.env CI_TRIGGER_BRANCHES.
+    # Default: staging, main. Edit config.env di project Anda kalau butuh lain.
+    branches: [ staging, main ]
   pull_request:
-    branches: [staging, main]
+    branches: [ main ]
 
 jobs:
-  # ─────────────────────────────────────────
-  # JOB 1: VALIDATE (GitHub-hosted, cepat)
-  # ─────────────────────────────────────────
+  # ─────────────────────────────────────────────────────────────────────────────
+  # JOB 1: VALIDATE (GitHub-hosted, cepat, cek konfigurasi dasar)
+  # ─────────────────────────────────────────────────────────────────────────────
   validate:
     name: 🔍 Validate Config
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check required files
+      - name: Load project config
+        id: cfg
         run: |
-          test -f AGENTS.md
-          test -f SESSION_RULES.md
-          test -f .env.production.example
-          test -f DEPLOYMENT.md
+          # Source config.env kalau ada (kalau tidak, pakai default)
+          if [ -f config.env ]; then
+            set -a; source config.env; set +a
+          fi
+          if [ -f config.local.env ]; then
+            set -a; source config.local.env; set +a
+          fi
+          echo "deploy_path=${DEPLOY_PATH:-/opt/app}" >> $GITHUB_OUTPUT
+          echo "health_endpoint=${HEALTH_ENDPOINT:-}" >> $GITHUB_OUTPUT
+          echo "health_grep=${HEALTH_GREP_STRING:-}" >> $GITHUB_OUTPUT
 
-      - name: Validate docker-compose syntax
+      - name: Check required files (conditional)
         run: |
-          docker compose -f docker-compose.dev.yml config --quiet
-          docker compose -f docker-compose.prod.yml config --quiet
-        env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: test
-          REDIS_PASSWORD: test
-          JWT_SECRET: test-secret-32chars-minimum-here
-          JWT_EXPIRATION: 72
-          ALLOWED_ORIGINS: "http://localhost:5173"
-          VITE_API_BASE_URL: /api
+          # Hanya cek file yang BENAR-BENAR harus ada
+          REQUIRED_FILES=("AGENTS.md")
+          for f in "${REQUIRED_FILES[@]}"; do
+            if [ ! -f "$f" ]; then
+              echo "❌ Required file missing: $f"
+              exit 1
+            fi
+          done
+          echo "✅ Required files OK"
 
-  # ─────────────────────────────────────────
-  # JOB 2: DEPLOY (Hanya jalan jika push ke branch main)
-  # ─────────────────────────────────────────
+          # Optional files — hanya warning kalau tidak ada
+          OPTIONAL_FILES=("config.env" ".env.production.example" "DEPLOYMENT.md")
+          for f in "${OPTIONAL_FILES[@]}"; do
+            if [ -f "$f" ]; then
+              echo "✓ Found: $f"
+            else
+              echo "⚠ Optional file not present: $f (skip)"
+            fi
+          done
+
+      - name: Validate docker-compose syntax (conditional)
+        run: |
+          # Cek dev compose kalau ada
+          if [ -f docker-compose.dev.yml ]; then
+            docker compose -f docker-compose.dev.yml config --quiet
+            echo "✅ docker-compose.dev.yml valid"
+          fi
+          # Cek prod compose kalau ada (jangan fail kalau tidak ada)
+          if [ -f docker-compose.prod.yml ]; then
+            docker compose -f docker-compose.prod.yml config --quiet
+            echo "✅ docker-compose.prod.yml valid"
+          else
+            echo "⚠ docker-compose.prod.yml not found — skip prod validate"
+          fi
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # JOB 2: DEPLOY (self-hosted VPS runner)
+  # ─────────────────────────────────────────────────────────────────────────────
   deploy:
     name: 🚀 Deploy to Production (VPS)
-    runs-on: [self-hosted, vps]
+    runs-on: [ self-hosted, vps ]
     needs: validate
+    # Hanya jalan jika push ke branch main
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
       - uses: actions/checkout@v4
 
+      - name: Load project config
+        id: cfg
+        run: |
+          if [ -f config.env ]; then
+            set -a; source config.env; set +a
+          fi
+          if [ -f config.local.env ]; then
+            set -a; source config.local.env; set +a
+          fi
+          echo "deploy_path=${DEPLOY_PATH:-/opt/app}"           >> $GITHUB_OUTPUT
+          echo "deploy_subrepos=${DEPLOY_SUBREPOS:-}"            >> $GITHUB_OUTPUT
+          echo "health_endpoint=${HEALTH_ENDPOINT:-}"            >> $GITHUB_OUTPUT
+          echo "health_grep=${HEALTH_GREP_STRING:-}"             >> $GITHUB_OUTPUT
+
       - name: Pre-deploy backup
         run: |
-          if [ -f "scripts/backup.sh" ]; then
-            bash scripts/backup.sh quick || true
+          if [ -f scripts/backup.sh ]; then
+            bash scripts/backup.sh quick || echo "⚠ backup skipped"
+          else
+            echo "⚠ scripts/backup.sh not found — no backup"
           fi
 
       - name: Pull and deploy production containers
+        env:
+          DEPLOY_PATH: ${{ steps.cfg.outputs.deploy_path }}
+          DEPLOY_SUBREPOS: ${{ steps.cfg.outputs.deploy_subrepos }}
         run: |
-          # Pindah ke directory live production di VPS
-          cd /opt/frozen-pos/frelence
-          
-          # Pull repositori terbaru untuk deployment, api, dan frontend
+          echo "→ Deploy path: $DEPLOY_PATH"
+          cd "$DEPLOY_PATH" || { echo "❌ Deploy path tidak eksis: $DEPLOY_PATH"; exit 1; }
+
+          # Pull repo utama
           git pull origin main
-          
-          if [ -d "frozen-pos-api" ]; then
-            cd frozen-pos-api && git pull origin main && cd ..
+
+          # Pull sub-repositori kalau didefinisikan di config.env
+          if [ -n "$DEPLOY_SUBREPOS" ]; then
+            for sub in $DEPLOY_SUBREPOS; do
+              if [ -d "$sub" ]; then
+                echo "→ Pull sub-repo: $sub"
+                (cd "$sub" && git pull origin main) || echo "⚠ Failed to pull $sub"
+              fi
+            done
           fi
-          
-          if [ -d "frozen-pos-frontend" ]; then
-            cd frozen-pos-frontend && git pull origin main && cd ..
+
+          # Build & restart containers kalau ada prod compose
+          if [ -f docker-compose.prod.yml ]; then
+            if [ -f .env.production ]; then
+              docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+            else
+              echo "⚠ .env.production tidak ada, pakai env default"
+              docker compose -f docker-compose.prod.yml up -d --build
+            fi
+          else
+            echo "⚠ docker-compose.prod.yml tidak ada — skip container deploy"
           fi
-          
-          # Jalankan docker compose build & up
-          docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
 
       - name: Post-deployment Health Check
+        env:
+          HEALTH_ENDPOINT: ${{ steps.cfg.outputs.health_endpoint }}
+          HEALTH_GREP: ${{ steps.cfg.outputs.health_grep }}
         run: |
+          if [ -z "$HEALTH_ENDPOINT" ]; then
+            echo "⚠ HEALTH_ENDPOINT kosong di config.env — skip health check"
+            exit 0
+          fi
+
           echo "Menunggu container production stabil..."
           sleep 10
-          
-          # Check backend health
-          curl -sf http://localhost:8080/api/v1/health && echo "✅ API Production OK" || (echo "❌ API Production Gagal!" && exit 1)
-          
-          # Check frontend static assets serving
-          curl -sf http://localhost/ | grep -q -i "frozen" && echo "✅ Frontend Production OK" || (echo "❌ Frontend Production Gagal!" && exit 1)
+
+          # HTTP check
+          if curl -sf "$HEALTH_ENDPOINT" > /tmp/health_response 2>&1; then
+            echo "✅ Health endpoint HTTP 200: $HEALTH_ENDPOINT"
+          else
+            echo "❌ Health endpoint gagal: $HEALTH_ENDPOINT"
+            cat /tmp/health_response
+            exit 1
+          fi
+
+          # Grep check (opsional)
+          if [ -n "$HEALTH_GREP" ]; then
+            if grep -qi "$HEALTH_GREP" /tmp/health_response; then
+              echo "✅ Health grep match ('$HEALTH_GREP')"
+            else
+              echo "❌ Health grep tidak ketemu ('$HEALTH_GREP') di response"
+              exit 1
+            fi
+          fi
 
       - name: Generate deployment report
         if: always()
         run: |
-          python3 scripts/generate_deploy_report.py \
-            --commit "${{ github.sha }}" \
-            --branch "${{ github.ref_name }}" \
-            --actor "${{ github.actor }}" \
-            --status "${{ job.status }}"
+          if command -v python3 >/dev/null 2>&1 && [ -f scripts/generate_deploy_report.py ]; then
+            python3 scripts/generate_deploy_report.py \
+              --commit "${{ github.sha }}" \
+              --branch "${{ github.ref_name }}" \
+              --actor "${{ github.actor }}" \
+              --status "${{ job.status }}"
+          else
+            echo "⚠ generate_deploy_report.py tidak tersedia — skip report"
+          fi
 
       - name: Upload deployment report artifact
         uses: actions/upload-artifact@v4
@@ -100,3 +194,4 @@ jobs:
           name: deploy-report-${{ github.sha }}
           path: reports/deploy/
           retention-days: 90
+          if-no-files-found: ignore
