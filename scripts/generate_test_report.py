@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import html
 import json
 import os
 import sys
@@ -57,49 +58,57 @@ def generate_report(json_path="reports/test/result.json", html_path="reports/tes
         is_passed = r.get("passed", False)
         status_badge = '<span class="badge badge-success">Passed</span>' if is_passed else '<span class="badge badge-danger">Failed</span>'
         row_class = "row-passed" if is_passed else "row-failed"
-        details = r.get("details", "")
+        # A10.1 — HTML-escape user-controlled 'details' to prevent CWE-79 XSS
+        details_raw = r.get("details", "")
+        details = html.escape(str(details_raw)) if details_raw else ''
         details_html = f'<div class="test-details">{details}</div>' if details else ''
         status_code = r.get("status_code", 0)
         status_code_html = f'<span class="badge badge-info">HTTP {status_code}</span>' if status_code > 0 else ''
+
+        # Also escape test name to be safe
+        test_name_escaped = html.escape(str(r.get('name', '')))
+        test_type_escaped = html.escape(str(r.get('type', '')))
 
         test_rows_html += f"""
         <tr class="{row_class}">
             <td>{status_badge}</td>
             <td>
-                <span class="test-name">{r.get('name', '')}</span>
+                <span class="test-name">{test_name_escaped}</span>
                 {details_html}
             </td>
-            <td><span class="badge badge-outline">{r.get('type', '')}</span></td>
+            <td><span class="badge badge-outline">{test_type_escaped}</span></td>
             <td>{r.get('duration', 0.0):.3f}s</td>
             <td>{status_code_html}</td>
         </tr>
         """
 
-    # Generate Type summaries
+    # Generate Type summaries (escape type names)
     type_cards_html = ""
     for t_type, stats in sorted(by_type.items()):
         pass_ratio = f"{stats['passed']}/{stats['total']}"
         pct = (stats['passed'] / stats['total'] * 100) if stats['total'] > 0 else 0
         card_class = "border-success" if stats['failed'] == 0 else "border-danger"
         text_class = "text-success" if stats['failed'] == 0 else "text-danger"
+        t_type_escaped = html.escape(str(t_type))
         type_cards_html += f"""
         <div class="summary-card {card_class}">
-            <div class="card-title">{t_type}</div>
+            <div class="card-title">{t_type_escaped}</div>
             <div class="card-value {text_class}">{pass_ratio}</div>
             <div class="card-desc">{pct:.1f}% Success | {stats['duration']:.2f}s</div>
         </div>
         """
 
-    # Generate Module summaries
+    # Generate Module summaries (escape module names)
     module_badges_html = ""
     for mod, stats in sorted(by_module.items()):
         is_ok = stats['failed'] == 0
         badge_class = "module-badge-success" if is_ok else "module-badge-danger"
         icon = "✓" if is_ok else "✗"
+        mod_escaped = html.escape(str(mod))
         module_badges_html += f"""
         <div class="module-badge {badge_class}">
             <span class="module-icon">{icon}</span>
-            <span class="module-name">{mod}</span>
+            <span class="module-name">{mod_escaped}</span>
             <span class="module-count">{stats['passed']}/{stats['total']}</span>
         </div>
         """

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import html
 import os
 import sys
 from datetime import datetime
@@ -19,6 +20,12 @@ def generate_deploy_report():
     status_text = "SUCCESS" if is_success else "FAILED"
     status_class = "success" if is_success else "danger"
     status_icon = "✓" if is_success else "✗"
+
+    # A10.2 — HTML-escape user-controlled fields (branch, commit, actor) — CWE-79
+    branch_escaped = html.escape(str(args.branch))
+    commit_escaped = html.escape(str(args.commit))
+    actor_escaped = html.escape(str(args.actor))
+    commit_short = commit_escaped[:8] if len(commit_escaped) > 8 else commit_escaped
 
     html_content = f"""<!DOCTYPE html>
 <html lang="id">
@@ -200,15 +207,15 @@ def generate_deploy_report():
                 </div>
                 <div class="info-item">
                     <div class="info-label">Branch</div>
-                    <div class="info-val">{args.branch}</div>
+                    <div class="info-val">{branch_escaped}</div>
                 </div>
                 <div class="info-item">
                     <div class="info-label">Commit SHA</div>
-                    <div class="info-val commit">{args.commit[:8] if len(args.commit) > 8 else args.commit}</div>
+                    <div class="info-val commit">{commit_short}</div>
                 </div>
                 <div class="info-item">
                     <div class="info-label">Pemicu (Actor)</div>
-                    <div class="info-val">@{args.actor}</div>
+                    <div class="info-val">@{actor_escaped}</div>
                 </div>
                 <div class="info-item">
                     <div class="info-label">Target Server</div>
