@@ -22,10 +22,11 @@ npm test -- --watch             # Watch mode
 3. `npm test`
 
 ## Conventions
-- Expo Router (file-based routing in `app/`)
+- **Routing**: tergantung template yang dipilih saat scaffold:
+  - `blank-typescript` (default `init-project.sh`): pakai `AppRegistry` + `NavigationContainer` (React Navigation)
+  - `tabs` / `expo-router`: pakai Expo Router (file-based routing di `app/`)
 - Components in `components/`, grouped by feature
 - Hooks in `hooks/`
-- Navigation via Expo Router, not React Navigation directly
 - AsyncStorage or SecureStore for local storage
 - API calls in `services/` or `api/`
 - Shared types in `types/`

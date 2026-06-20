@@ -85,23 +85,35 @@ else
     git status -s
     echo -e ""
 
-    # A. Pilih tipe commit
+    # A. Pilih tipe commit (B9 — 11 Conventional Commit types)
     echo -e "Pilih tipe perubahan kode Anda:"
-    echo -e "  1) ${GREEN}feat${NC}     : Fitur baru (Menaikkan Minor Version)"
-    echo -e "  2) ${GREEN}fix${NC}      : Perbaikan bug (Menaikkan Patch Version)"
-    echo -e "  3) ${BLUE}docs${NC}     : Dokumentasi (Tanpa kenaikan versi)"
-    echo -e "  4) ${BLUE}refactor${NC} : Perbaikan struktur kode/bukan bug (Tanpa kenaikan versi)"
-    echo -e "  5) ${BLUE}test${NC}     : Menambah/memperbaiki unit test (Tanpa kenaikan versi)"
-    echo -e "  6) ${BLUE}chore${NC}    : Update library, config, dll (Tanpa kenaikan versi)"
+    echo -e "  ${GREEN}Paling umum:${NC}"
+    echo -e "  1) ${GREEN}feat${NC}      : Fitur baru (Minor bump)"
+    echo -e "  2) ${GREEN}fix${NC}       : Perbaikan bug (Patch bump)"
+    echo -e "  3) ${BLUE}docs${NC}      : Dokumentasi"
+    echo -e "  4) ${BLUE}refactor${NC}  : Restrukturisasi tanpa ubah fungsi"
+    echo -e "  5) ${BLUE}test${NC}      : Tambah/memperbaiki unit test"
+    echo -e "  6) ${BLUE}chore${NC}     : Update library, config, dll"
+    echo -e "  ${GREEN}Tipe lain (jarang dipakai):${NC}"
+    echo -e "  7) perf      : Optimasi performa (Patch bump)"
+    echo -e "  8) style     : Formatting, whitespace"
+    echo -e "  9) build     : Sistem build / dependency eksternal"
+    echo -e " 10) ci        : Konfigurasi CI/CD"
+    echo -e " 11) revert    : Membatalkan commit sebelumnya"
 
-    read -rp "Masukkan pilihan (1-6): " type_choice
-    case "$type_choice" in
-        1) TYPE="feat"; BUMP="minor" ;;
-        2) TYPE="fix"; BUMP="patch" ;;
-        3) TYPE="docs"; BUMP="none" ;;
-        4) TYPE="refactor"; BUMP="none" ;;
-        5) TYPE="test"; BUMP="none" ;;
-        *) TYPE="chore"; BUMP="none" ;;
+    read -rp "Masukkan pilihan (1-11, default 6): " type_choice
+    case "${type_choice:-6}" in
+        1)  TYPE="feat";     BUMP="minor" ;;
+        2)  TYPE="fix";      BUMP="patch" ;;
+        3)  TYPE="docs";     BUMP="none" ;;
+        4)  TYPE="refactor"; BUMP="none" ;;
+        5)  TYPE="test";     BUMP="none" ;;
+        7)  TYPE="perf";     BUMP="patch" ;;
+        8)  TYPE="style";    BUMP="none" ;;
+        9)  TYPE="build";    BUMP="none" ;;
+        10) TYPE="ci";       BUMP="none" ;;
+        11) TYPE="revert";   BUMP="none" ;;
+        *)  TYPE="chore";    BUMP="none" ;;
     esac
 
     # A6.K1(a) — B. Scope (FIX TYPO: SCORE -> SCOPE)
@@ -124,11 +136,38 @@ else
 
     # D. SemVer & Changelog
     VERSION_FILE="VERSION"
-    if [ ! -f "$VERSION_FILE" ]; then
-        echo "1.0.0" > "$VERSION_FILE"
+    VERSION_SOURCE=""
+    VERSION_PUBSPEC=""
+    VERSION_PKG_JSON=""
+    # B5 — Baca VERSION_SOURCE dari manifest kalau ada
+    if [ -n "${DETECTED_STACK:-}" ] && [ "$DETECTED_STACK" != "unknown" ]; then
+        VERSION_SOURCE=$(bash "$SCRIPT_DIR/scripts/read-stack.sh" "$DETECTED_STACK" VERSION_SOURCE "file" 2>/dev/null || echo "file")
     fi
+    VERSION_SOURCE="${VERSION_SOURCE:-file}"
+
+    # B5 — Read current version dari source yang benar
+    CURRENT_VER=""
+    case "$VERSION_SOURCE" in
+        pubspec)
+            if [ -f "pubspec.yaml" ]; then
+                CURRENT_VER=$(grep -E "^version:" pubspec.yaml | head -1 | awk '{print $2}' | cut -d '+' -f 1 | tr -d '[:space:]')
+                VERSION_PUBSPEC="pubspec.yaml"
+            fi
+            ;;
+        package_json)
+            if [ -f "package.json" ]; then
+                CURRENT_VER=$(python3 -c "import json; print(json.load(open('package.json')).get('version', ''))" 2>/dev/null || echo "")
+                VERSION_PKG_JSON="package.json"
+            fi
+            ;;
+        file|*)
+            if [ ! -f "$VERSION_FILE" ]; then
+                echo "1.0.0" > "$VERSION_FILE"
+            fi
+            CURRENT_VER=$(tr -d '[:space:]' < "$VERSION_FILE" 2>/dev/null || echo "1.0.0")
+            ;;
+    esac
     # A6.K1(c) — Stabilize VERSION read (trim whitespace + fallback)
-    CURRENT_VER=$(tr -d '[:space:]' < "$VERSION_FILE" 2>/dev/null || echo "1.0.0")
     CURRENT_VER="${CURRENT_VER:-1.0.0}"
 
     IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT_VER"
@@ -144,8 +183,33 @@ else
     NEW_VER="${MAJOR}.${MINOR}.${PATCH}"
 
     if [ "$NEW_VER" != "$CURRENT_VER" ]; then
-        echo "$NEW_VER" > "$VERSION_FILE"
-        echo -e "Versi aplikasi diperbarui: ${YELLOW}${CURRENT_VER}${NC} ──► ${GREEN}${NEW_VER}${NC}"
+        # B5 — Write new version ke source yang benar
+        case "$VERSION_SOURCE" in
+            pubspec)
+                if [ -f "pubspec.yaml" ]; then
+                    # Update version: X.Y.Z+N (pertahankan build number)
+                    BUILD_NUM=$(grep -E "^version:" pubspec.yaml | head -1 | awk '{print $2}' | cut -d '+' -f 2 || echo "1")
+                    BUILD_NUM="${BUILD_NUM:-1}"
+                    sed -i "s|^version:.*|version: ${NEW_VER}+${BUILD_NUM}|" pubspec.yaml
+                    echo -e "Versi pubspec.yaml diperbarui: ${YELLOW}${CURRENT_VER}${NC} ──► ${GREEN}${NEW_VER}+${BUILD_NUM}${NC}"
+                fi
+                ;;
+            package_json)
+                if [ -f "package.json" ]; then
+                    # Update "version": "X.Y.Z"
+                    python3 -c "
+import json
+with open('package.json') as f: d = json.load(f)
+d['version'] = '${NEW_VER}'
+with open('package.json', 'w') as f: json.dump(d, f, indent=2)
+" 2>/dev/null && echo -e "Versi package.json diperbarui: ${YELLOW}${CURRENT_VER}${NC} ──► ${GREEN}${NEW_VER}${NC}"
+                fi
+                ;;
+            file|*)
+                echo "$NEW_VER" > "$VERSION_FILE"
+                echo -e "Versi aplikasi diperbarui: ${YELLOW}${CURRENT_VER}${NC} ──► ${GREEN}${NEW_VER}${NC}"
+                ;;
+        esac
 
         CHANGELOG="CHANGELOG.md"
         DATE=$(date +"%Y-%m-%d")
