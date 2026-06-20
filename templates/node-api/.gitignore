@@ -35,3 +35,6 @@ coverage/
 # Misc
 *.tsbuildinfo
 
+
+# Workflow vibe-code: laporan lokal (test/security reports)
+/reports/

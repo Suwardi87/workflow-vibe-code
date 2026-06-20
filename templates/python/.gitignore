@@ -136,3 +136,6 @@ coverage/
 # Replace with your project's actual test directory
 test/
 
+
+# Workflow vibe-code: laporan lokal (test/security reports)
+/reports/

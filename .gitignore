@@ -1,15 +1,96 @@
-# Dependencies (jangan commit node_modules)
+# =============================================================================
+# Workflow Vibe Code — Root .gitignore
+# =============================================================================
+# File ini melindungi repo framework dari commit yang tidak sengaja.
+# Untuk project yang di-scaffold dari template, lihat templates/<stack>/.gitignore.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Dependency directories (jangan commit isinya, tapi package.json tetap di-track)
+# -----------------------------------------------------------------------------
 .opencode/node_modules/
+**/node_modules/
+
+# Lockfiles untuk dependency yang ter-instal lokal (boleh regenerate)
 .opencode/package-lock.json
 .opencode/bun.lock
+.opencode/yarn.lock
 
-# Python bytecode
+# -----------------------------------------------------------------------------
+# Python bytecode & cache
+# -----------------------------------------------------------------------------
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+*.so
+.Python
 
-# Local config (jangan commit override lokal)
+# -----------------------------------------------------------------------------
+# Build artifacts & reports lokal
+# -----------------------------------------------------------------------------
+/reports/
+/build/
+/dist/
+*.egg-info/
+
+# -----------------------------------------------------------------------------
+# Local config override (jangan commit perubahan lokal)
+# -----------------------------------------------------------------------------
 config.local.env
+config.local.yml
 .restore-point
 
-# Reports lokal
-/reports/
+# -----------------------------------------------------------------------------
+# Secrets ( defensive — seharusnya tidak pernah ada di repo, tapi just in case)
+# -----------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.production.example
+*.key
+*.pem
+secrets/
+
+# -----------------------------------------------------------------------------
+# Backup files
+# -----------------------------------------------------------------------------
+*.backup
+*.bak
+*.tmp
+*.swp
+*.swo
+*~
+
+# -----------------------------------------------------------------------------
+# OS files
+# -----------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# -----------------------------------------------------------------------------
+# IDE / Editor
+# -----------------------------------------------------------------------------
+.vscode/
+.idea/
+*.iml
+*.ipr
+*.iws
+.project
+.classpath
+.settings/
+
+# -----------------------------------------------------------------------------
+# Logs
+# -----------------------------------------------------------------------------
+*.log
+logs/
+
+# -----------------------------------------------------------------------------
+# Test coverage reports (di-generate lokal, jangan commit)
+# -----------------------------------------------------------------------------
+coverage/
+.coverage
+htmlcov/
+.lcov*
+.nyc_output

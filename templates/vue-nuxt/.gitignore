@@ -1,0 +1,29 @@
+# Vue/Nuxt dependencies
+node_modules/
+.nuxt/
+.output/
+.nitro/
+.cache/
+dist/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+coverage/
+.lcov*
+
+# Workflow vibe-code: laporan lokal (test/security reports)
+/reports/
