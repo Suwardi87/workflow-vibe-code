@@ -1,79 +1,114 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# ==============================================================================
+# scripts/init-project.sh — Scaffold project baru dari template
+# ==============================================================================
+# Usage:
+#   ./scripts/init-project.sh <stack> <project-name>
+#
+# Stack list dinamis (auto-detected dari templates/):
+#   bash scripts/list-stacks.sh
+# ==============================================================================
+
 set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PARENT_DIR_ABS="$(cd "$SCRIPT_DIR/.." && pwd)"
+TEMPLATE_DIR="$PARENT_DIR_ABS/templates"
 
 STACK="${1:-}"
 NAME="${2:-my-project}"
 
+# -----------------------------------------------------------------------------
+# Dynamic usage (baca dari list-stacks.sh)
+# -----------------------------------------------------------------------------
 usage() {
-  echo "Usage: ./scripts/init-project.sh <stack> <project-name>"
-  echo ""
-  echo "Stacks:"
-  echo "  nextjs        Next.js + TypeScript + Tailwind"
-  echo "  vue-nuxt      Vue 3 + Nuxt + TypeScript + Tailwind"
-  echo "  node-api      Node.js + Express + TypeScript"
-  echo "  python        Python + FastAPI"
-  echo "  mobile-expo   React Native + Expo + TypeScript"
-  exit 1
+    echo "Usage: $0 <stack> <project-name>"
+    echo ""
+    echo "Stacks available:"
+    if [ -x "$SCRIPT_DIR/list-stacks.sh" ]; then
+        "$SCRIPT_DIR/list-stacks.sh" | sed 's/^/  - /'
+    else
+        # Fallback kalau list-stacks.sh tidak ada
+        echo "  - nextjs        Next.js + TypeScript + Tailwind"
+        echo "  - vue-nuxt      Vue 3 + Nuxt + TypeScript + Tailwind"
+        echo "  - node-api      Node.js + Express + TypeScript"
+        echo "  - python        Python + FastAPI"
+        echo "  - mobile-expo   React Native + Expo + TypeScript"
+        echo "  - flutter       Flutter + Dart"
+    fi
+    echo ""
+    echo "Example:"
+    echo "  $0 nextjs my-app"
+    exit 1
 }
 
 if [ -z "$STACK" ]; then
-  usage
+    usage
 fi
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-TEMPLATE_DIR="$SCRIPT_DIR/../templates"
+# Verify stack exists di templates/
+if [ ! -d "$TEMPLATE_DIR/$STACK" ]; then
+    echo "❌ Unknown stack: $STACK"
+    echo "Available stacks:"
+    if [ -x "$SCRIPT_DIR/list-stacks.sh" ]; then
+        "$SCRIPT_DIR/list-stacks.sh" | sed 's/^/  - /'
+    fi
+    exit 1
+fi
 
+echo "🚀 Scaffolding $STACK project: $NAME"
+echo ""
+
+# =============================================================================
+# 1. Stack-specific scaffold (create project structure)
+# =============================================================================
 case "$STACK" in
-  nextjs)
-    echo "Scaffolding Next.js project: $NAME"
-    npx create-next-app@latest "$NAME" \
-      --typescript --tailwind --eslint --app \
-      --src-dir --import-alias "@/*" --use-npm --yes
-    ;;
-  vue-nuxt)
-    echo "Scaffolding Nuxt project: $NAME"
-    npx nuxi@latest init "$NAME" --defaults
-    ;;
-  node-api)
-    echo "Scaffolding Node API project: $NAME"
-    mkdir -p "$NAME/src/"{routes,controllers,services,models,middleware,types,lib}
-    cat > "$NAME/package.json" << 'PKGJSON'
+    nextjs)
+        npx create-next-app@latest "$NAME" \
+            --typescript --tailwind --eslint --app \
+            --src-dir --import-alias "@/*" --use-npm --yes
+        ;;
+    vue-nuxt)
+        npx nuxi@latest init "$NAME" --defaults
+        ;;
+    node-api)
+        mkdir -p "$NAME/src/"{routes,controllers,services,models,middleware,types,lib}
+        cat > "$NAME/package.json" << 'PKGJSON'
 {
-  "name": "PROJECT_NAME",
-  "version": "0.1.0",
-  "type": "module",
-  "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "build": "tsc",
-    "start": "node dist/index.js",
-    "lint": "eslint src/",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest"
-  }
+    "name": "PROJECT_NAME",
+    "version": "0.1.0",
+    "type": "module",
+    "scripts": {
+        "dev": "tsx watch src/index.ts",
+        "build": "tsc",
+        "start": "node dist/index.js",
+        "lint": "eslint src/",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run",
+        "test:watch": "vitest"
+    }
 }
 PKGJSON
-    cat > "$NAME/tsconfig.json" << 'TSCONFIG'
+        cat > "$NAME/tsconfig.json" << 'TSCONFIG'
 {
-  "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "outDir": "dist",
-    "rootDir": "src",
-    "strict": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true
-  },
-  "include": ["src"]
+    "compilerOptions": {
+        "target": "ES2022",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "outDir": "dist",
+        "rootDir": "src",
+        "strict": true,
+        "esModuleInterop": true,
+        "skipLibCheck": true,
+        "forceConsistentCasingInFileNames": true
+    },
+    "include": ["src"]
 }
 TSCONFIG
-    ;;
-  python)
-    echo "Scaffolding Python project: $NAME"
-    mkdir -p "$NAME/"{app/{routers,schemas,models,services},tests}
-    cat > "$NAME/requirements.txt" << 'REQTXT'
+        ;;
+    python)
+        mkdir -p "$NAME/"{app/{routers,schemas,models,services},tests}
+        cat > "$NAME/requirements.txt" << 'REQTXT'
 fastapi
 uvicorn[standard]
 pydantic
@@ -81,85 +116,141 @@ pytest
 httpx
 ruff
 REQTXT
-    ;;
-  mobile-expo)
-    echo "Scaffolding Expo project: $NAME"
-    npx create-expo-app@latest "$NAME" --template blank-typescript
-    ;;
-  *)
-    echo "Unknown stack: $STACK"
-    usage
-    ;;
+        ;;
+    mobile-expo)
+        npx create-expo-app@latest "$NAME" --template blank-typescript
+        ;;
+    flutter)
+        # A8.4 — Flutter scaffold
+        if command -v flutter >/dev/null 2>&1; then
+            flutter create "$NAME" --org com.example --project-name "$NAME"
+        else
+            echo "⚠ flutter CLI tidak tersedia. Membuat struktur manual saja."
+            mkdir -p "$NAME"/{lib/{core/{constants,theme,widgets},routes,features},test}
+        fi
+        ;;
+    *)
+        echo "❌ Unknown stack: $STACK"
+        usage
+        ;;
 esac
 
-if [ -f "$TEMPLATE_DIR/$STACK/AGENTS.md" ]; then
-  cp "$TEMPLATE_DIR/$STACK/AGENTS.md" "$NAME/AGENTS.md"
-  echo "Copied AGENTS.md template"
+# =============================================================================
+# 2. Copy template files (hooks, CI, VERSION, dll) — A8.1 fix
+# =============================================================================
+echo "📦 Copying workflow assets from template..."
+
+# A8.1 — Copy FULL template content, not just AGENTS.md
+# Pakai cp -r lalu_exclude pubspec.yaml kalau flutter (jangan overwrite flutter create output)
+if [ -d "$TEMPLATE_DIR/$STACK" ]; then
+    for item in "$TEMPLATE_DIR/$STACK"/*; do
+        item_name=$(basename "$item")
+        # Skip pubspec.yaml untuk flutter (flutter create sudah generate)
+        if [ "$STACK" = "flutter" ] && [ "$item_name" = "pubspec.yaml" ]; then
+            echo "  skip $item_name (already generated by flutter create)"
+            continue
+        fi
+        # Skip lib/ untuk flutter (flutter create sudah generate struktur)
+        if [ "$STACK" = "flutter" ] && [ "$item_name" = "lib" ]; then
+            echo "  skip $item_name (already generated by flutter create)"
+            continue
+        fi
+        # Skip test/ untuk flutter
+        if [ "$STACK" = "flutter" ] && [ "$item_name" = "test" ]; then
+            echo "  skip $item_name (already generated by flutter create)"
+            continue
+        fi
+        cp -r "$item" "$NAME/"
+        echo "  copied $item_name"
+    done
+
+    # Hidden files (.githooks, .github, .gitignore)
+    for hidden in "$TEMPLATE_DIR/$STACK"/.*; do
+        h_name=$(basename "$hidden")
+        case "$h_name" in
+            .|..) continue ;;
+        esac
+        cp -r "$hidden" "$NAME/"
+        echo "  copied $h_name"
+    done
 fi
 
-# Copy CI/CD and Vibe Coding workflow setup to the newly scaffolded project
-echo "Copying CI/CD and Vibe Coding workflow assets..."
-SCRIPT_DIR_ABS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PARENT_DIR_ABS="$(cd "$SCRIPT_DIR_ABS/.." && pwd)"
+# =============================================================================
+# 3. Copy workflow wizard + config (dari root framework)
+# =============================================================================
+echo "🔧 Copying workflow wizard + config..."
+cp "$PARENT_DIR_ABS/workflow-vibe-code.sh" "$NAME/"
+chmod +x "$NAME/workflow-vibe-code.sh"
 
-# Copy WORKFLOW.md and workflow runner script
-if [ -f "$PARENT_DIR_ABS/WORKFLOW.md" ]; then
-  cp "$PARENT_DIR_ABS/WORKFLOW.md" "$NAME/WORKFLOW.md"
-fi
-if [ -f "$PARENT_DIR_ABS/TUTORIAL.md" ]; then
-  cp "$PARENT_DIR_ABS/TUTORIAL.md" "$NAME/TUTORIAL.md"
-fi
-if [ -f "$PARENT_DIR_ABS/STYLE_GUIDE.md" ]; then
-  cp "$PARENT_DIR_ABS/STYLE_GUIDE.md" "$NAME/STYLE_GUIDE.md"
-fi
-if [ -f "$PARENT_DIR_ABS/ROADMAP.md" ]; then
-  cp "$PARENT_DIR_ABS/ROADMAP.md" "$NAME/ROADMAP.md"
-fi
-if [ -f "$PARENT_DIR_ABS/workflow-vibe-code.sh" ]; then
-  cp "$PARENT_DIR_ABS/workflow-vibe-code.sh" "$NAME/workflow-vibe-code.sh"
-  chmod +x "$NAME/workflow-vibe-code.sh"
+# Copy config.env (user bisa edit sesuai branding project baru)
+if [ -f "$PARENT_DIR_ABS/config.env" ]; then
+    cp "$PARENT_DIR_ABS/config.env" "$NAME/"
 fi
 
-# Copy scripts folder containing report generators
+# =============================================================================
+# 4. Copy docs (WORKFLOW, TUTORIAL, STYLE_GUIDE, ROADMAP) dari root
+# =============================================================================
+for doc in WORKFLOW.md TUTORIAL.md STYLE_GUIDE.md ROADMAP.md; do
+    if [ -f "$PARENT_DIR_ABS/$doc" ]; then
+        cp "$PARENT_DIR_ABS/$doc" "$NAME/"
+    fi
+done
+
+# =============================================================================
+# 5. Copy scripts (helper yang dipakai wizard)
+# =============================================================================
 mkdir -p "$NAME/scripts"
-if [ -f "$PARENT_DIR_ABS/scripts/generate_test_report.py" ]; then
-  cp "$PARENT_DIR_ABS/scripts/generate_test_report.py" "$NAME/scripts/"
-  chmod +x "$NAME/scripts/generate_test_report.py"
-fi
-if [ -f "$PARENT_DIR_ABS/scripts/generate_deploy_report.py" ]; then
-  cp "$PARENT_DIR_ABS/scripts/generate_deploy_report.py" "$NAME/scripts/"
-  chmod +x "$NAME/scripts/generate_deploy_report.py"
-fi
-if [ -f "$PARENT_DIR_ABS/scripts/setup_runner.sh" ]; then
-  cp "$PARENT_DIR_ABS/scripts/setup_runner.sh" "$NAME/scripts/"
-  chmod +x "$NAME/scripts/setup_runner.sh"
-fi
+for s in read-config.sh list-stacks.sh collect-test-result.sh generate_test_report.py generate_deploy_report.py backup.sh setup_runner.sh; do
+    if [ -f "$PARENT_DIR_ABS/scripts/$s" ]; then
+        cp "$PARENT_DIR_ABS/scripts/$s" "$NAME/scripts/"
+        chmod +x "$NAME/scripts/$s" 2>/dev/null || true
+    fi
+done
 
-# Copy .github/workflows/ci.yml
-mkdir -p "$NAME/.github/workflows"
-if [ -f "$PARENT_DIR_ABS/.github/workflows/ci.yml" ]; then
-  cp "$PARENT_DIR_ABS/.github/workflows/ci.yml" "$NAME/.github/workflows/"
-fi
-
-# Setup .gitignore in new project to ignore reports/
+# =============================================================================
+# 6. Setup .gitignore (tambah /reports/ kalau belum ada)
+# =============================================================================
 if [ -f "$NAME/.gitignore" ]; then
-  if ! grep -q "reports/" "$NAME/.gitignore"; then
-    echo -e "\n# Reports\nreports/" >> "$NAME/.gitignore"
-  fi
+    if ! grep -q "^/reports/" "$NAME/.gitignore"; then
+        printf "\n# Workflow vibe-code: laporan lokal\n/reports/\n" >> "$NAME/.gitignore"
+    fi
 else
-  echo "reports/" > "$NAME/.gitignore"
+    printf "/reports/\nnode_modules/\n.env\n" > "$NAME/.gitignore"
 fi
 
+# =============================================================================
+# 7. Create minimal opencode.json
+# =============================================================================
 cat > "$NAME/opencode.json" << 'OPCJSON'
 {
-  "$schema": "https://opencode.ai/config.json",
-  "instructions": ["AGENTS.md", "WORKFLOW.md", "TUTORIAL.md", "STYLE_GUIDE.md", "ROADMAP.md"]
+    "$schema": "https://opencode.ai/config.json",
+    "instructions": ["AGENTS.md", "WORKFLOW.md", "TUTORIAL.md", "STYLE_GUIDE.md", "ROADMAP.md"]
 }
 OPCJSON
 
+# =============================================================================
+# 8. Init git + activate hooks (A8.3 fix)
+# =============================================================================
 cd "$NAME"
-git init && git add -A && git commit -m "Initial scaffold from $STACK template with Vibe Coding workflows"
+git init -q
+git add -A
+git commit -q -m "Initial scaffold from $STACK template with Vibe Coding workflows" || \
+    git commit -q -m "Initial commit"
+
+# A8.3 — Activate hooks via core.hooksPath
+if [ -d ".githooks" ]; then
+    git config core.hooksPath .githooks
+    echo "✓ Git hooks activated (core.hooksPath = .githooks)"
+    chmod +x .githooks/* 2>/dev/null || true
+fi
+
+cd - >/dev/null
 
 echo ""
-echo "Done! Project created at: $NAME/"
-echo "Next: cd $NAME && run dev server"
+echo "✅ Done! Project created at: $NAME/"
+echo ""
+echo "Next steps:"
+echo "  cd $NAME"
+echo "  # Edit config.env sesuai branding project Anda"
+echo "  # Mulai koding, lalu jalankan:"
+echo "  ./workflow-vibe-code.sh"
