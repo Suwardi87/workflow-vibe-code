@@ -36,7 +36,7 @@
     [ "$output" = "OVERRIDE_TEST" ]
 
     # Cleanup
-    rm -f config.local.env
+    rm -f config.local.env config.local.env.test
 }
 
 @test "read-config fallback ke config.env untuk key yang tidak ada di local" {
@@ -50,5 +50,5 @@
     [ "$status" -eq 0 ]
     [ "$output" = "Vibe Code Workflow" ]
 
-    rm -f config.local.env
+    rm -f config.local.env config.local.env.test
 }
