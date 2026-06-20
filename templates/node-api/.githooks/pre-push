@@ -1,0 +1,34 @@
+#!/bin/bash
+# ==============================================================================
+# pre-push hook — PROTECT branch terlindungi (main & develop)
+#
+# Cara push (human):
+#   ALLOW_PROTECTED_PUSH=1 git push origin develop
+#   atau bypass semua hook: git push --no-verify origin develop
+# ==============================================================================
+
+protected_branches="main develop"
+
+while read local_ref local_sha remote_ref remote_sha; do
+    branch="$remote_ref"
+
+    for protected in $protected_branches; do
+        if [ "$branch" = "$protected" ]; then
+            # Env var = konfirmasi human (reliable di semua environment, tanpa /dev/tty)
+            if [ "$ALLOW_PROTECTED_PUSH" = "1" ]; then
+                echo -e "\033[0;32m✅ [pre-push] Push ke '$branch' diizinkan (ALLOW_PROTECTED_PUSH=1).\033[0m"
+            else
+                echo -e "\033[0;33m⚠️  [pre-push] Branch terlindungi: '$branch'\033[0m"
+                echo -e "\033[0;31m   ❌ Push DITOLAK (default). Mode non-interactive diblokir.\033[0m"
+                echo ""
+                echo "   Cara push (human):"
+                echo -e "     \033[0;32mALLOW_PROTECTED_PUSH=1 git push origin $branch\033[0m"
+                echo "   atau bypass semua hook:"
+                echo -e "     \033[0;33mgit push --no-verify origin $branch\033[0m"
+                exit 1
+            fi
+        fi
+    done
+done
+
+exit 0

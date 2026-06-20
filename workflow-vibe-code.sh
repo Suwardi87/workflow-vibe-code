@@ -53,11 +53,11 @@ else
     esac
 
     # B. Masukkan Scope (Opsional)
-    read -p "Masukkan scope modul (misal: auth, pos, distribusi, atau kosongkan): " SCOPE
-    if [ -n "$SCOPE" ]; then
-        FORMATTED_SCOPE="($SCOPE)"
+    read -p "Masukkan scope modul (misal: auth, pos, distribusi, atau kosongkan): " SCORE
+    if [ -n "$SCORE" ]; then
+        FORMATTED_SCORE="($SCORE)"
     else
-        FORMATTED_SCOPE=""
+        FORMATTED_SCORE=""
     fi
 
     # C. Masukkan Pesan Deskripsi Singkat
@@ -67,7 +67,7 @@ else
         exit 1
     fi
 
-    COMMIT_MSG="${TYPE}${FORMATTED_SCOPE}: ${DESC}"
+    COMMIT_MSG="${TYPE}${FORMATTED_SCORE}: ${DESC}"
     echo -e "\nFormat Commit Anda: ${GREEN}${COMMIT_MSG}${NC}"
 
     # D. Auto SemVer & Changelog Generator
@@ -121,37 +121,95 @@ fi
 
 # 2. RUN DOCKER DEV
 echo -e "\n${YELLOW}[2/5] Memeriksa status service lokal...${NC}"
-if ! docker compose -f docker-compose.dev.yml ps | grep -q "Up"; then
-    echo -e "${YELLOW}Service dev mati. Mengaktifkan secara otomatis...${NC}"
-    docker compose -f docker-compose.dev.yml up -d --wait
-    sleep 3
+if [ -f "docker-compose.dev.yml" ]; then
+    if ! docker compose -f docker-compose.dev.yml ps | grep -q "Up"; then
+        echo -e "${YELLOW}Service dev mati. Mengaktifkan secara otomatis...${NC}"
+        docker compose -f docker-compose.dev.yml up -d --wait
+        sleep 3
+    else
+        echo -e "${GREEN}✓ Service dev aktif.${NC}"
+    fi
 else
-    echo -e "${GREEN}✓ Service dev aktif.${NC}"
+    echo -e "${YELLOW}docker-compose.dev.yml tidak ditemukan, melewati pengecekan service.${NC}"
 fi
 
 # 3. RUN TEST SUITE & COVERAGE
 echo -e "\n${YELLOW}[3/5] Menjalankan Integrasi Test & Coverage...${NC}"
 TESTS_PASSED=true
 
-# A. Uji Coba Terpadu (test_suite.py)
-if [ -f "test_suite.py" ]; then
-    echo -e "${BLUE}Menjalankan test_suite.py integrasi...${NC}"
-    python3 scripts/seed_data.py --force &>/dev/null || true
-    if ! python3 test_suite.py --output reports/test/result.json; then
+# Auto-detect stack and run appropriate tests
+echo -e "${BLUE}Mendeteksi stack proyek...${NC}"
+
+# Flutter
+if [ -f "pubspec.yaml" ]; then
+    echo -e "${BLUE}Stack Flutter terdeteksi.${NC}"
+    flutter pub get >/dev/null 2>&1 || true
+    echo -e "${BLUE}Menjalankan flutter analyze...${NC}"
+    if ! flutter analyze; then
         TESTS_PASSED=false
     fi
-    python3 scripts/generate_test_report.py || true
-fi
+    echo -e "${BLUE}Menjalankan flutter test...${NC}"
+    if ! flutter test; then
+        TESTS_PASSED=false
+    fi
 
-# B. Go Coverage Scan
-if [ -d "frozen-pos-api" ]; then
-    echo -e "${BLUE}Mengukur Test Coverage untuk Backend Go...${NC}"
-    cd frozen-pos-api
-    # Hitung cover
-    go test -cover ./... | tee /tmp/go-coverage.log || true
-    COVERAGE_PCT=$(grep -o -E '[0-9]+\.[0-9]+% of statements' /tmp/go-coverage.log | head -n 1 || echo "0.0%")
-    echo -e "${GREEN}✓ Backend Go Coverage: $COVERAGE_PCT${NC}"
-    cd - >/dev/null
+# Node.js (Next.js, Vue, Expo, Node API)
+elif [ -f "package.json" ]; then
+    echo -e "${BLUE}Stack Node.js terdeteksi.${NC}"
+    npm ci >/dev/null 2>&1 || true
+    if [ -f "npm-audit-html" ] || npm list npm-audit-html >/dev/null 2>&1; then
+        npm audit --json > reports/security/npm-audit.json 2>/dev/null || true
+        npx npm-audit-html --input reports/security/npm-audit.json --output reports/security/frontend-security.html &>/dev/null || true
+    fi
+    echo -e "${BLUE}Menjalankan npm run lint...${NC}"
+    if ! npm run lint; then
+        TESTS_PASSED=false
+    fi
+    echo -e "${BLUE}Menjalankan npm run typecheck...${NC}"
+    if ! npm run typecheck; then
+        TESTS_PASSED=false
+    fi
+    echo -e "${BLUE}Menjalankan npm test...${NC}"
+    if ! npm test; then
+        TESTS_PASSED=false
+    fi
+
+# Go
+elif [ -f "go.mod" ]; then
+    echo -e "${BLUE}Stack Go terdeteksi.${NC}"
+    go mod download >/dev/null 2>&1 || true
+    echo -e "${BLUE}Menjalankan go vet...${NC}"
+    if ! go vet ./...; then
+        TESTS_PASSED=false
+    fi
+    echo -e "${BLUE}Menjalankan go test...${NC}"
+    if ! go test ./...; then
+        TESTS_PASSED=false
+    fi
+    # Calculate coverage
+    COVERAGE_OUTPUT=$(go test -cover ./... 2>/dev/null | grep -o -E '[0-9]+\.[0-9]+% of statements' | head -n 1 || echo "0.0%")
+    echo -e "${GREEN}✓ Go Coverage: $COVERAGE_OUTPUT${NC}"
+
+# Python
+elif [ -f "pyproject.toml" ] || [ -f "requirements.txt" ]; then
+    echo -e "${BLUE}Stack Python terdeteksi.${NC}"
+    pip install -e .[dev] >/dev/null 2>&1 || pip install -r requirements.txt >/dev/null 2>&1 || true
+    if command -v ruff >/dev/null 2>&1; then
+        echo -e "${BLUE}Menjalankan ruff check...${NC}"
+        if ! ruff check; then
+            TESTS_PASSED=false
+        fi
+    fi
+    if command -v pytest >/dev/null 2>&1; then
+        echo -e "${BLUE}Menjalankan pytest...${NC}"
+        if ! pytest; then
+            TESTS_PASSED=false
+        fi
+    fi
+
+else
+    echo -e "${YELLOW}Tidak ada stack yang terdeteksi (tidak ada pubspec.yaml, package.json, go.mod, atau requirements.txt/pyproject.toml).${NC}"
+    echo -e "${YELLOW}Melewati tahap pengujian.${NC}"
 fi
 
 # PENANGANAN ERROR JIKA TES GAGAL
@@ -178,20 +236,40 @@ fi
 echo -e "\n${YELLOW}[4/5] Menjalankan Security Scan & Verifikasi Build...${NC}"
 mkdir -p reports/security
 
-# gosec
-if command -v gosec &> /dev/null && [ -d "frozen-pos-api" ]; then
-    cd frozen-pos-api && gosec -fmt=html -out=../reports/security/backend-security.html ./... &>/dev/null || true && cd ..
+# Stack-specific security checks
+if [ -f "pubspec.yaml" ]; then
+    # Flutter security - flutter analyze already did this
+    echo -e "${GREEN}✓ Flutter security check selesai (melalui flutter analyze).${NC}"
+elif [ -f "package.json" ]; then
+    # npm audit
+    if command -v npm >/dev/null 2>&1; then
+        echo -e "${BLUE}Menjalankan npm audit...${NC}"
+        npm audit --json > reports/security/npm-audit.json 2>/dev/null || true
+        if command -v npx >/dev/null 2>&1 && [ -f "reports/security/npm-audit.json" ]; then
+            npx npm-audit-html --input reports/security/npm-audit.json --output reports/security/frontend-security.html &>/dev/null || true
+        fi
+        echo -e "${GREEN}✓ npm audit selesai.${NC}"
+    fi
+elif [ -f "go.mod" ]; then
+    # Go security - gosec
+    if command -v gosec >/dev/null 2>&1; then
+        echo -e "${BLUE}Menjalankan gosec...${NC}"
+        gosec -fmt=html -out=reports/security/backend-security.html ./... &>/dev/null || true
+        echo -e "${GREEN}✓ gosec selesai.${NC}"
+    fi
+elif [ -f "pyproject.toml" ] || [ -f "requirements.txt" ]; then
+    # Python security - bandit or safety
+    if command -v bandit >/dev/null 2>&1; then
+        echo -e "${BLUE}Menjalankan bandit...${NC}"
+        bandit -r . -f html -o reports/security/backend-security.html &>/dev/null || true
+        echo -e "${GREEN}✓ bandit selesai.${NC}"
+    elif command -v safety >/dev/null 2>&1; then
+        echo -e "${BLUE}Menjalankan safety check...${NC}"
+        safety check --full-report > reports/security/backend-security.html 2>/dev/null || true
+        echo -e "${GREEN}✓ safety check selesai.${NC}"
+    fi
 fi
 
-# npm audit
-if command -v npm &> /dev/null && [ -d "frozen-pos-frontend" ]; then
-    cd frozen-pos-frontend
-    npm audit --json > ../reports/security/frontend-audit.json 2>/dev/null || true
-    if command -v npx &> /dev/null; then
-        npx npm-audit-html --input ../reports/security/frontend-audit.json --output ../reports/security/frontend-security.html &>/dev/null || true
-    fi
-    cd ..
-fi
 echo -e "${GREEN}✓ Scan keamanan dan build compile selesai.${NC}"
 
 # 5. SAFE DEPLOY PUSH

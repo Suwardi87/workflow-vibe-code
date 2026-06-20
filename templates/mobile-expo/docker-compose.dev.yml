@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  # Expo apps usually don't need backend services during development
+  # Add services here if needed (e.g., database, redis, etc.)
+  # Example:
+  # postgres:
+  #   image: postgres:15
+  #   environment:
+  #     POSTGRES_USER: user
+  #     POSTGRES_PASSWORD: password
+  #     POSTGRES_DB: app_db
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+
+# volumes:
+#   postgres_data:
+

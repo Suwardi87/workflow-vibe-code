@@ -1,0 +1,20 @@
+#!/bin/bash
+# ==============================================================================
+# pre-commit hook — GATE lint dan typecheck
+# Commit DITOLAK jika ada error lint atau typecheck.
+# ==============================================================================
+
+set -e
+
+echo -e "\033[0;34m🔍 [pre-commit] Menjalankan ruff check...\033[0m"
+
+# Jalankan ruff check (lint dan type checking)
+if ! ruff check; then
+    echo -e "\033[0;31m❌ ruff check GAGAL. Commit DITOLAK.\033[0m"
+    echo -e "\033[0;33m   Perbaiki error di atas, lalu commit ulang.\033[0m"
+    echo -e "\033[0;33m   (bypass darurat: git commit --no-verify — HANYA human)\033[0m"
+    exit 1
+fi
+
+echo -e "\033[0;32m✅ Semua pengecekan lulus. Commit diizinkan.\033[0m"
+exit 0

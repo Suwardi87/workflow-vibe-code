@@ -1,0 +1,25 @@
+#!/bin/bash
+# ==============================================================================
+# pre-commit hook — GATE flutter analyze
+# Commit DITOLAK jika flutter analyze menemukan error/warning.
+# ==============================================================================
+
+set -e
+
+echo -e "\033[0;34m🔍 [pre-commit] Menjalankan flutter analyze...\033[0m"
+
+# Jalankan analyze, tangkap output (jangan set -e karena analyze exit code != 0 jika ada issues)
+OUTPUT=$(flutter analyze 2>&1) || true
+
+if echo "$OUTPUT" | grep -q "No issues found"; then
+    echo -e "\033[0;32m✅ flutter analyze bersih. Commit diizinkan.\033[0m"
+    exit 0
+else
+    echo -e "\033[0;31m❌ flutter analyze menemukan masalah. Commit DITOLAK.\033[0m"
+    echo ""
+    echo "$OUTPUT" | grep -E "^\s+(error|warning|info) -" | head -20
+    echo ""
+    echo -e "\033[0;33m   Perbaiki error di atas, lalu commit ulang.\033[0m"
+    echo -e "\033[0;33m   (bypass darurat: git commit --no-verify — HANYA human)\033[0m"
+    exit 1
+fi
