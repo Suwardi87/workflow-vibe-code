@@ -118,7 +118,7 @@ def generate_report(json_path="reports/test/result.json", html_path="reports/tes
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Frozen POS - Test Suite Report</title>
+    <title>Test Suite Report</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {{
@@ -466,7 +466,7 @@ def generate_report(json_path="reports/test/result.json", html_path="reports/tes
     <div class="container">
         <header>
             <div class="title-group">
-                <h1>Frozen POS - Test Report</h1>
+                <h1>Test Report</h1>
                 <p>Hasil eksekusi test suite otomatis</p>
             </div>
             <div class="meta-info">

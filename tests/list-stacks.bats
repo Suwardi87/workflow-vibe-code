@@ -3,14 +3,13 @@
 # tests/list-stacks.bats — Test scripts/list-stacks.sh
 # ==============================================================================
 
-@test "list-stacks default output: 6 stack, satu per baris" {
+@test "list-stacks default output: 7 stack, satu per baris" {
     run bash "$BATS_TEST_DIRNAME/../scripts/list-stacks.sh"
     [ "$status" -eq 0 ]
-    # Hitung baris output
     count=$(echo "$output" | wc -l)
-    [ "$count" -ge 6 ]
-    # Pastikan semua stack terdaftar
+    [ "$count" -ge 7 ]
     echo "$output" | grep -q "^flutter$"
+    echo "$output" | grep -q "^go$"
     echo "$output" | grep -q "^nextjs$"
     echo "$output" | grep -q "^vue-nuxt$"
     echo "$output" | grep -q "^node-api$"
@@ -22,7 +21,7 @@
     run bash "$BATS_TEST_DIRNAME/../scripts/list-stacks.sh" --count
     [ "$status" -eq 0 ]
     # Output harus angka >= 6
-    [ "$output" -ge 6 ]
+    [ "$output" -ge 7 ]
 }
 
 @test "list-stacks --csv format dipisah koma" {

@@ -11,14 +11,13 @@
 #   git push --no-verify origin main
 # ==============================================================================
 
-# --- Load protected branches dari config.env (dengan default fallback) ---
 PROTECTED_BRANCHES="main master production"
 
 if [ -f config.local.env ]; then
-    VAL=$(grep -E "^PROTECTED_BRANCHES=" config.local.env | head -1 | sed 's/^PROTECTED_BRANCHES=//' | tr -d '"' || true)
+    VAL=$(bash -c "set -a; source config.local.env; set +a; printf '%s' \"\${PROTECTED_BRANCHES:-}\"")
     [ -n "$VAL" ] && PROTECTED_BRANCHES="$VAL"
 elif [ -f config.env ]; then
-    VAL=$(grep -E "^PROTECTED_BRANCHES=" config.env | head -1 | sed 's/^PROTECTED_BRANCHES=//' | tr -d '"' || true)
+    VAL=$(bash -c "set -a; source config.env; set +a; printf '%s' \"\${PROTECTED_BRANCHES:-}\"")
     [ -n "$VAL" ] && PROTECTED_BRANCHES="$VAL"
 fi
 

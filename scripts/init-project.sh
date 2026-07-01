@@ -122,8 +122,14 @@ REQTXT
         ;;
     flutter)
         # A8.4 — Flutter scaffold
+        # Flutter/Dart requires underscores in package names (no hyphens)
+        FLUTTER_NAME="${NAME//-/_}"
         if command -v flutter >/dev/null 2>&1; then
-            flutter create "$NAME" --org com.example --project-name "$NAME"
+            flutter create "$FLUTTER_NAME" --org com.example --project-name "$FLUTTER_NAME"
+            # Kalau user pakai hyphen di nama folder, rename hasil flutter create
+            if [ "$FLUTTER_NAME" != "$NAME" ]; then
+                mv "$FLUTTER_NAME" "$NAME"
+            fi
         else
             echo "⚠ flutter CLI tidak tersedia. Membuat struktur manual saja."
             mkdir -p "$NAME"/{lib/{core/{constants,theme,widgets},routes,features},test}

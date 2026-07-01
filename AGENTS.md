@@ -42,14 +42,14 @@ Describe improvements. AI fixes. Repeat.
 - **One feature per prompt.** Mixing features creates confused output.
 - **Test before ask.** Run tests yourself. Only report real failures.
 - **Be terse.** Long prompts waste tokens and confuse direction.
-- **Commit-First Workflow.** Always run `./workflow-vibe-code.sh` to stage, commit, and verify code locally before pushing to production. Refer to [WORKFLOW.md](file:///home/vue/devstack/www/workflow-vibe-code/WORKFLOW.md) for full details.
+- **Commit often.** Small commits = easy rollback.
 - **Never say "just do it."** Even simple tasks benefit from 1-line context.
 
 ## Commands
 
 | Command | Use when |
 |---------|----------|
-| `/scaffold <stack>` | Start a new project (nextjs, vue-nuxt, node-api, python, mobile-expo) |
+| `/scaffold <stack>` | Start a new project (nextjs, vue-nuxt, node-api, python, mobile-expo, flutter, go) |
 | `/review` | Ask agent to review recent changes |
 | `/fix <issue>` | Describe a bug, agent investigates and fixes |
 | `/refactor <target>` | Refactor specific file/module |

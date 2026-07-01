@@ -32,7 +32,7 @@ def generate_deploy_report():
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Frozen POS - Deployment Report</title>
+    <title>Deployment Report</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {{
@@ -197,7 +197,7 @@ def generate_deploy_report():
         <div class="status-header {status_class}">
             <div class="status-circle">{status_icon}</div>
             <div class="status-title">DEPLOYMENT {status_text}</div>
-            <div class="status-subtitle">Frozen POS Production Environment</div>
+            <div class="status-subtitle">Production Environment</div>
         </div>
         <div class="info-body">
             <div class="info-grid">

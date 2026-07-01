@@ -4,10 +4,11 @@
   "skills": {
     "paths": [".opencode/skills"]
   },
+  "formatter": true,
   "command": {
     "scaffold": {
       "description": "Scaffold a new project from template stack",
-      "template": "Scaffold a new project. Read templates/{stack}/ directory for the template files. Copy the template into the target directory. Then run the stack's setup commands (install deps, init git). Available stacks: nextjs, vue-nuxt, node-api, python, mobile-expo, flutter. The stack name is passed as the argument after /scaffold."
+      "template": "Scaffold a new project. Run: bash scripts/init-project.sh <stack> <name>. Available stacks: nextjs, vue-nuxt, node-api, python, mobile-expo, flutter, go. The stack name is the argument after /scaffold."
     },
     "review": {
       "description": "Review recent code changes for quality and issues",

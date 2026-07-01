@@ -1,27 +1,21 @@
-# 📖 Tutorial Lengkap: Workflow Vibe Code v2.2
+# Tutorial: Workflow Vibe Code v2.4
 
-> Panduan step-by-step dari nol sampai deploy. Ikuti urutan ini dan Anda tidak akan tersesat.
-
----
-
-## 🎯 Apa Itu Workflow Vibe Code?
-
-Framework yang membungkus proses development jadi **siklus aman**:
+Framework yang membungkus proses development jadi siklus aman:
 
 ```
 Anda tulis kode  →  ./workflow-vibe-code.sh  →  otomatis:
                                           1. Commit (Conventional Commits + SemVer)
-                                          2. Test suite jalan
+                                          2. Test suite
                                           3. Security scan
                                           4. Push ke GitHub (dengan konfirmasi)
                                           5. CI/CD auto-deploy ke VPS
 ```
 
-**Prinsip:** Lokal dulu, VPS terakhir. Kalau tes gagal lokal, commit di-revert otomatis.
+Prinsip: Lokal dulu, VPS terakhir. Kalau tes gagal lokal, commit di-revert otomatis.
 
 ---
 
-## 📦 Stack yang Didukung (7)
+## Stack yang Didukung (7)
 
 | Stack | Untuk | Contoh Project |
 |---|---|---|
@@ -35,556 +29,320 @@ Anda tulis kode  →  ./workflow-vibe-code.sh  →  otomatis:
 
 ---
 
-## 🚀 Quick Start (5 Menit dari Nol)
+## Jalur 1: Project BARU (Scaffold Otomatis)
 
-### Asumsi
-- Komputer Anda: Linux/Mac/WSL dengan `bash`, `git`, `python3`
-- Untuk Flutter: Flutter SDK terinstal
-- Untuk Node: Node.js 20+ terinstal
-
-### Step 1: Dapatkan Framework
+### Dari Terminal
 
 ```bash
-# Clone repo framework
-git clone <repo-anda>/workflow-vibe-code.git
-cd workflow-vibe-code
-```
+# Jalankan dari folder manapun (butuh path ke repo framework):
+bash ~/devstack/www/workflow-vibe-code/scripts/init-project.sh nextjs my-app
 
-### Step 2: Bikin Project Baru
-
-```bash
-# Pilih stack (ganti 'nextjs' dengan stack pilihan Anda)
-./scripts/init-project.sh nextjs my-app
-
-# Masuk ke folder project
+# Masuk ke project
 cd my-app
 ```
 
-Output yang Anda lihat:
-```
-🚀 Scaffolding nextjs project: my-app
-📦 Copying workflow assets...
-  → from _common/ (shared boilerplate):
-    copied TODO.md
-    copied .githooks
-  → from nextjs/ (stack-specific):
-    copied AGENTS.md
-    copied CHANGELOG.md
-    copied docker-compose.dev.yml
-    ...
-🔧 Copying workflow wizard + config...
-✅ Done! Project created at: my-app/
+### Dari OpenCode
 
-Next steps:
-  cd my-app
-  # Edit config.env sesuai branding project Anda
-  # Mulai koding, lalu jalankan:
-  ./workflow-vibe-code.sh
+Di OpenCode session, ketik:
+```
+/scaffold nextjs my-app
 ```
 
-### Step 3: Konfigurasi Project (WAJIB)
+### Apa yang Terjadi
 
+Script otomatis:
+1. Jalankan scaffolding stack (create-next-app, nuxi, flutter create, dll)
+2. Copy `_common/` boilerplate (TODO.md, pre-push hook)
+3. Copy stack-specific (AGENTS.md, stack.env, ci.yml, githooks, docker-compose)
+4. Copy wizard (`workflow-vibe-code.sh`) + config + docs + helper scripts
+5. Setup `.gitignore`, `opencode.json`, `VERSION`, `CHANGELOG.md`
+6. Git init + initial commit + activate githooks
+
+### Catatan Flutter
+
+Flutter tidak boleh pakai hyphen (`-`) di nama project. Otomatis di-convert:
 ```bash
-# Edit config.env di root project Anda
-nano config.env
+bash ~/devstack/www/workflow-vibe-code/scripts/init-project.sh flutter mobile-damkar
+# → folder: mobile-damkar, package name: mobile_damkar
 ```
-
-Field yang perlu Anda sesuaikan:
-
-```bash
-PROJECT_NAME="My Awesome App"           # nama project Anda
-BANNER_NAME="My Awesome App"             # banner wizard
-DEPLOY_PATH="/opt/myapp"                 # path deploy di VPS
-PROTECTED_BRANCHES="main master production"
-HEALTH_ENDPOINT="http://localhost:3000/api/health"
-```
-
-> **Tip:** Kalau mau override lokal tanpa ubah file ter-track:
-> ```bash
-> cp config.env config.local.env
-> # Edit config.local.env (di-ignore git)
-> ```
-
-### Step 4: Mulai Koding
-
-Sekarang Anda bisa koding biasa. Tulis fitur, perbaiki bug, dll.
-
-### Step 5: Jalankan Wizard Setiap Selesai Fitur
-
-```bash
-./workflow-vibe-code.sh
-```
-
-Wizard akan interaktif menanyakan:
-1. **Tipe commit** (1-11, lihat daftar di bawah)
-2. **Scope modul** (opsional, misal: `auth`, `pos`, `cart`)
-3. **Deskripsi singkat**
-4. **Konfirmasi push** ke GitHub
-
-Contoh sesi:
-```
-Pilih tipe perubahan kode Anda:
-  Paling umum:
-  1) feat      : Fitur baru (Minor bump)
-  2) fix       : Perbaikan bug (Patch bump)
-  ...
-Masukkan pilihan (1-11, default 6): 1
-Masukkan scope modul: auth
-Masukkan deskripsi singkat: tambah login Google OAuth
-
-Format Commit Anda: feat(auth): tambah login Google OAuth
-Versi aplikasi diperbarui: 1.0.0 ──► 1.1.0
-✓ Changelog berhasil diperbarui di CHANGELOG.md
-✓ Perubahan berhasil di-commit lokal.
-
-[2/5] Memeriksa status service lokal...
-[3/5] Menjalankan Integrasi Test & Coverage...
-✓ Stack terdeteksi: Next.js + TypeScript + Tailwind
-Menjalankan npm run lint...
-Menjalankan npm run typecheck...
-Menjalankan npm test...
-
-[4/5] Menjalankan Security Scan & Verifikasi Build...
-✓ npm audit selesai.
-
-[5/5] Melakukan Push ke GitHub...
-🎉 PRE-FLIGHT CHECK SUKSES! VERSI 1.1.0 SIAP DIRILIS.
-
-Kirim pembaruan (Push) ke origin 'main'? (y/n): y
-✓ Push berhasil dikirim! VPS Anda akan diperbarui secara otomatis.
-```
-
-**Selesai!** Fitur Anda sudah di-deploy ke VPS dalam ~30 detik.
 
 ---
 
-## 🎨 11 Tipe Commit yang Tersedia
+## Jalur 2: Project SUDAH ADA (Adopt Manual)
 
-| # | Tipe | Bump | Kapan Dipakai |
+Untuk project yang sudah jalan dan mau pakai vibe coding workflow.
+
+### Stage 1 — Minimal (1 menit, CUKUP UNTUK MULAI)
+
+Cukup 2 file di root project kamu:
+
+**File 1: `opencode.json`**
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["AGENTS.md"]
+}
+```
+
+**File 2: `AGENTS.md`** — isi sesuai project kamu:
+```markdown
+# Nama Project
+
+## Dev Commands
+npm run dev          # sesuaikan
+npm run lint         # sesuaikan
+npm run typecheck    # sesuaikan
+npm test             # sesuaikan
+
+## Verification Order
+1. npm run lint
+2. npm run typecheck
+3. npm test
+
+## Conventions
+- Tulis aturan spesifik project di sini
+- Contoh: pakai TypeScript strict, Composition API, dll
+```
+
+Selesai. Mulai OpenCode di project itu, AI langsung baca konteksnya.
+
+### Stage 2 — Githooks (Opsional)
+
+Tambah pre-commit hook untuk auto cek lint:
+
+```bash
+mkdir -p .githooks
+# Copy dari template stack yang sesuai
+cp ~/devstack/www/workflow-vibe-code/templates/nextjs/.githooks/pre-commit .githooks/
+chmod +x .githooks/*
+git config core.hooksPath .githooks
+```
+
+### Stage 3 — Full Infrastructure (Opsional)
+
+Kalau mau pakai wizard SemVer + CI/CD:
+
+```bash
+# Copy wizard + config + scripts + docs dari framework
+cp ~/devstack/www/workflow-vibe-code/workflow-vibe-code.sh .
+cp ~/devstack/www/workflow-vibe-code/config.env .
+mkdir -p scripts
+cp ~/devstack/www/workflow-vibe-code/scripts/{read-config.sh,list-stacks.sh,collect-test-result.sh,generate_test_report.py,generate_deploy_report.py,backup.sh,setup_runner.sh} scripts/
+cp ~/devstack/www/workflow-vibe-code/{WORKFLOW.md,TUTORIAL.md,STYLE_GUIDE.md,ROADMAP.md} .
+
+# Setup .gitignore
+echo "/reports/" >> .gitignore
+
+# Git hooks
+mkdir -p .githooks
+cp ~/devstack/www/workflow-vibe-code/templates/_common/.githooks/pre-push .githooks/
+chmod +x .githooks/*
+git config core.hooksPath .githooks
+```
+
+**Tidak perlu sekaligus.** Stage 1 saja sudah cukup untuk mulai vibe coding.
+
+---
+
+## Alur Harian: Describe → Implement → Verify → Refine
+
+### 1. Describe (Human)
+
+Tulis ke AI apa yang mau dibuat. Satu fitur per prompt. Contoh:
+
+```
+Tambahkan halaman login dengan email + password.
+Pakai form validation, error handling, dan redirect ke dashboard.
+```
+
+### 2. Implement (AI)
+
+AI membaca AGENTS.md, tahu command dan conventions project, lalu implement.
+
+### 3. Verify
+
+```bash
+# Jalankan verifikasi manual
+npm run lint
+npm run typecheck
+npm test
+
+# Atau pakai wizard (kalau sudah Stage 3)
+./workflow-vibe-code.sh
+```
+
+### 4. Refine (Loop)
+
+Review hasil AI, deskripsikan perbaikan, AI fix. Ulangi sampai benar.
+
+### Commands di OpenCode
+
+| Command | Kegunaan |
+|---|---|
+| `/scaffold <stack>` | Bikin project baru |
+| `/review` | Review perubahan kode terakhir |
+| `/fix <deskripsi>` | Investigasi dan perbaiki bug |
+| `/refactor <target>` | Refactor file/modul |
+| `/test <target>` | Buat/perbaiki test |
+
+---
+
+## 11 Tipe Commit
+
+| # | Tipe | Bump | Kapan |
 |:---:|---|---|---|
-| 1 | `feat` | Minor (1.0.0→1.1.0) | Fitur baru |
-| 2 | `fix` | Patch (1.1.0→1.1.1) | Bug fix |
+| 1 | `feat` | Minor | Fitur baru |
+| 2 | `fix` | Patch | Bug fix |
 | 3 | `docs` | — | Dokumentasi |
-| 4 | `refactor` | — | Restructure tanpa ubah fungsi |
+| 4 | `refactor` | — | Restructure |
 | 5 | `test` | — | Tambah/improve test |
 | 6 | `chore` | — | Update library, config |
 | 7 | `perf` | Patch | Optimasi performa |
-| 8 | `style` | — | Formatting, whitespace |
-| 9 | `build` | — | Sistem build / dependency |
+| 8 | `style` | — | Formatting |
+| 9 | `build` | — | Sistem build |
 | 10 | `ci` | — | Konfigurasi CI/CD |
 | 11 | `revert` | — | Batalkan commit |
 
 ---
 
-## 🔄 Skenario Umum
+## Skenario Penting
 
-### Skenario A: Tambah Fitur Baru
-
-```bash
-# 1. Tulis kode fitur di editor
-# 2. Jalankan wizard
-./workflow-vibe-code.sh
-# Pilih 1 (feat), isi scope dan deskripsi
-# Wizard: commit + test + push otomatis
-```
-
-### Skenario B: Fix Bug
-
-```bash
-# 1. Reproduce bug, tulis fix
-# 2. Jalankan wizard
-./workflow-vibe-code.sh
-# Pilih 2 (fix), isi scope dan deskripsi
-# Patch version naik otomatis (1.1.0 → 1.1.1)
-```
-
-### Skenario C: Tes Gagal — Revert
-
-Kalau tes gagal saat wizard jalan, Anda akan lihat:
+### Tes Gagal — Revert
 
 ```
 ❌ PENGUJIAN INTEGRASI GAGAL!
 
 Pilihan Pemulihan:
-  1) Batalkan/Revert commit terakhir lokal (recommended)
-  2) Biarkan commit tetap ada untuk diperbaiki nanti
-Pilihan Anda (1/2):
+  1) Batalkan/Revert commit terakhir (recommended)
+  2) Biarkan commit tetap ada
 ```
 
-- **Pilih 1** kalau mau rollback bersih (file perubahan tetap di editor, commit saja yang dibatalkan)
-- **Pilih 2** kalau mau fix di commit berikutnya
+Pilih 1: commit dibatalkan, kode tetap aman di editor.
 
-### Skenario D: Push ke Branch Terlindungi (main/master/production)
+### Push ke Branch Terlindungi
 
-```
-⚠️ PERINGATAN SOFTWARE HOUSE / CORPORATE GUARDRAILS:
-Anda akan push ke branch terlindungi (main).
-Protected branches: main master production
-Apakah Anda yakin? (y/n):
-```
+Wizard otomatis deteksi dan minta konfirmasi. Ketik `y` untuk lanjut, `n` untuk batal.
 
-- Ketik `y` untuk konfirmasi (wizard akan set `ALLOW_PROTECTED_PUSH=1` otomatis supaya tidak bentrok dengan hook)
-- Ketik `n` untuk batal
-
-### Skenario E: Cek Laporan Tes Lokal
-
-Setelah wizard selesai, buka di browser:
+### Tes Gagal di Project Existing
 
 ```bash
-# Linux
-xdg-open reports/test/index.html
-
-# macOS
-open reports/test/index.html
-
-# WSL
-explorer.exe reports/test/index.html
+npm run lint          # cek error
+npm run typecheck     # cek type error
+npm test              # jalankan test
 ```
 
-Anda akan lihat dashboard gelap dengan:
-- Total test, lulus, gagal, success rate
-- Breakdown per modul
-- Durasi tiap test case
-
-### Skenario F: Cek Laporan Deploy dari VPS
-
-Setelah CI/CD jalan di VPS, laporan deploy ada di GitHub Actions artifacts.
-
-```bash
-# Lihat daftar run terbaru
-./scripts/pull-deploy-report.sh --list
-
-# Download run terbaru
-./scripts/pull-deploy-report.sh
-
-# Download run spesifik
-./scripts/pull-deploy-report.sh 12345678
-```
-
-> **Butuh:** `gh` CLI terinstal dan sudah login (`gh auth login`).
+Perbaiki error, coba lagi.
 
 ---
 
-## ⚙️ Konfigurasi Lanjutan
+## Troubleshooting
 
-### File `config.env`
+| Masalah | Solusi |
+|---|---|
+| "Tidak ada stack terdeteksi" | Pastikan file stack ada: `package.json`, `pubspec.yaml`, `go.mod`, `requirements.txt` |
+| "Hook tidak jalan" | `git config core.hooksPath .githooks && chmod +x .githooks/*` |
+| "Push DITOLAK pre-push" | `ALLOW_PROTECTED_PUSH=1 git push origin main` |
+| "Init project gagal: not valid Dart package name" | Ganti hyphen ke underscore: `mobile-app` → `mobile_app` |
+| "Test report kosong" | Tambah jest-junit (Node) atau `--junitxml` (Python) ke test config |
 
-Lengkapnya, ini semua field yang bisa Anda edit:
+---
+
+## Setup VPS untuk CI/CD (Sekali per VPS)
 
 ```bash
-PROJECT_NAME="My App"                    # nama project
-BANNER_NAME="My App"                     # banner wizard
-DEPLOY_PATH="/opt/myapp"                 # path deploy VPS
-DEPLOY_SUBREPOS=""                       # sub-repo yang di-pull saat deploy
+# 1. SSH ke VPS, buat user
+adduser deploy
+usermod -aG docker deploy
+su - deploy
+
+# 2. Jalankan setup
+bash setup_runner.sh
+
+# 3. Daftarkan runner ke GitHub (ikuti instruksi di akhir output)
+
+# 4. Setup deploy path
+sudo mkdir -p /opt/myapp
+sudo chown deploy:deploy /opt/myapp
+cd /opt/myapp && git clone <repo> .
+```
+
+---
+
+## Konfigurasi `config.env`
+
+```bash
+PROJECT_NAME="My App"
+BANNER_NAME="My App"
+DEPLOY_PATH="/opt/myapp"
+DEPLOY_SUBREPOS=""                       # sub-repo (kosongkan kalau monorepo)
 PROTECTED_BRANCHES="main master production"
 CI_TRIGGER_BRANCHES="staging main"
-HEALTH_ENDPOINT="http://localhost:3000/api/health"
-HEALTH_GREP_STRING=""                    # string yang dicari di health response
+HEALTH_ENDPOINT=""                      # kosongkan untuk skip
+HEALTH_GREP_STRING=""
 SUPPORTED_STACKS=""                      # kosongkan = auto-detect
 ```
 
-### File `templates/<stack>/stack.env` (Manifest per Stack)
-
-Ingin ubah command test untuk stack tertentu? Edit manifest:
-
+Override lokal tanpa edit file ter-track:
 ```bash
-# Contoh: ganti pytest ke unittest untuk stack Python
-nano templates/python/stack.env
-```
-
-Edit field yang relevan:
-
-```bash
-LINT_CMD="ruff check ."
-TEST_CMD="python -m pytest"  # ganti ke: TEST_CMD="python -m unittest discover"
-```
-
-Wizard otomatis pakai command baru tanpa edit script pusat.
-
-### Tambah Stack Baru (Mis. Rust)
-
-```bash
-# 1. Buat folder template
-mkdir -p templates/rust
-
-# 2. Buat AGENTS.md dengan dokumentasi stack
-cat > templates/rust/AGENTS.md << 'EOF'
-# Rust Template
-Stack-specific notes untuk Rust + Cargo.
-## Commands
-- cargo build
-- cargo test
-- cargo clippy
-EOF
-
-# 3. Buat stack.env manifest
-cat > templates/rust/stack.env << 'EOF'
-DISPLAY_NAME="Rust + Cargo"
-DESCRIPTION="System programming dengan Rust"
-DETECT_FILES="Cargo.toml"
-DETECT_EXCLUDE=""
-DETECT_PRIORITY=25
-LINT_CMD="cargo clippy --all-targets --all-features"
-TYPECHECK_CMD="cargo check"
-TEST_CMD="cargo test"
-SECURITY_AUDIT_CMD="cargo audit"
-VERSION_SOURCE="file"
-VERSION_FILE="VERSION"
-RUNTIME_DEPS="rust"
-EOF
-
-# 4. Verify
-bash scripts/list-stacks.sh  # rust akan muncul otomatis
-```
-
-**Tidak perlu edit bash pusat sama sekali.** Wizard, init-project, dan setup_runner otomatis baca manifest baru.
-
----
-
-## 🛠️ Setup VPS untuk CI/CD (Sekali per VPS)
-
-### Step 1: Buat User Deploy di VPS
-
-```bash
-# SSH ke VPS sebagai root
-adduser deploy
-usermod -aG docker deploy     # HANYA docker, JANGAN sudo
-su - deploy
-```
-
-### Step 2: Jalankan Setup Script
-
-```bash
-# Copy script setup_runner.sh ke VPS
-scp scripts/setup_runner.sh deploy@vps-anda:~/
-
-# SSH ke VPS dan jalankan
-ssh deploy@vps-anda
-bash setup_runner.sh
-```
-
-Script akan otomatis install:
-- Docker (kalau belum ada)
-- Node.js 20 LTS (kalau stack Anda butuh)
-- Python 3 (kalau stack Anda butuh)
-- GitHub Actions Runner (latest stable)
-
-### Step 3: Daftarkan Runner ke GitHub
-
-Ikuti instruksi yang muncul di akhir setup:
-
-```
-1. Buka repositori GitHub Anda di browser.
-2. Settings → Actions → Runners → New self-hosted runner → Linux
-3. Copy command configure (dimulai dengan ./config.sh ...)
-4. Jalankan di VPS di folder ~/actions-runner
-   Rekomendasi nama runner: myapp-vps
-   Tambahkan label: self-hosted,linux,vps
-5. Install & start sebagai daemon:
-   sudo ./svc.sh install
-   sudo ./svc.sh start
-```
-
-### Step 4: Setup Deploy Path di VPS
-
-```bash
-# Buat folder deploy sesuai DEPLOY_PATH di config.env
-sudo mkdir -p /opt/myapp
-sudo chown deploy:deploy /opt/myapp
-
-# Clone project ke folder itu
-cd /opt/myapp
-git clone <repo-anda> .
+cp config.env config.local.env  # di-ignore git
 ```
 
 ---
 
-## 🚨 Troubleshooting
-
-### Masalah: "Tidak ada stack yang terdeteksi"
-
-**Penyebab:** File deteksi stack tidak ada di root project.
-
-**Solusi:**
-```bash
-# Cek apa yang dideteksi
-bash scripts/detect-stack.sh
-
-# Verifikasi file ada
-ls package.json next.config.js  # untuk nextjs
-ls pubspec.yaml                 # untuk flutter
-ls requirements.txt             # untuk python
-```
-
-### Masalah: "Hook tidak jalan saat commit"
-
-**Penyebab:** `core.hooksPath` belum di-set.
-
-**Solusi:**
-```bash
-git config core.hooksPath .githooks
-chmod +x .githooks/*
-```
-
-### Masalah: "Pre-flight check gagal: node tidak terinstal"
-
-**Solusi:**
-```bash
-# Cek versi
-node --version
-
-# Install (Linux)
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt install -y nodejs
-```
-
-### Masalah: "Push DITOLAK oleh pre-push hook"
-
-**Penyebab:** Anda push ke branch terlindungi tanpa konfirmasi.
-
-**Solusi:**
-```bash
-# Opsi 1: Set env var manual
-ALLOW_PROTECTED_PUSH=1 git push origin main
-
-# Opsi 2: Lewat wizard (otomatis set env var saat Anda confirm)
-./workflow-vibe-code.sh
-
-# Opsi 3: Bypass total (HANYA darurat)
-git push --no-verify origin main
-```
-
-### Masalah: "CI Gagal di GitHub Actions"
-
-Cek log:
-```bash
-gh run list                          # lihat run terbaru
-gh run view <run-id> --log-failed    # lihat log yang gagal
-```
-
-Common causes:
-- `DEPLOY_PATH` di config.env tidak match dengan folder VPS
-- `.env.production` tidak ada di VPS
-- `docker-compose.prod.yml` tidak ada di repo
-- Health endpoint salah (cek `HEALTH_ENDPOINT` di config.env)
-
-### Masalah: "Test Report HTML kosong"
-
-**Penyebab:** Test runner Anda belum output ke format yang parser kenali.
-
-**Solusi untuk Next.js/Jest** — tambah ke `jest.config.js`:
-```js
-module.exports = {
-  reporters: [
-    'default',
-    ['jest-junit', { outputDirectory: 'reports/test', outputName: 'junit.xml' }]
-  ]
-};
-```
-
-Install: `npm install --save-dev jest-junit`
-
-**Solusi untuk Python/pytest** — jalankan dengan log:
-```bash
-pytest --junitxml=reports/test/junit.xml 2>&1 | tee reports/test/pytest.log
-```
-
----
-
-## 📁 Struktur File Framework
+## Struktur Framework
 
 ```
 workflow-vibe-code/
-├── config.env                    # konfigurasi utama
-├── workflow-vibe-code.sh         # wizard utama (5 tahap)
+├── opencode.json                    # OpenCode config (commands + skills)
+├── AGENTS.md                        # Instruksi AI workflow
+├── config.env                       # Konfigurasi project
+├── workflow-vibe-code.sh             # Wizard commit + test + deploy
 ├── scripts/
-│   ├── init-project.sh           # scaffold project baru
-│   ├── setup_runner.sh           # setup VPS self-hosted runner
-│   ├── detect-stack.sh           # auto-detect stack dari file
-│   ├── read-stack.sh             # baca field manifest
-│   ├── read-config.sh            # baca field config.env
-│   ├── list-stacks.sh            # daftar stack tersedia
-│   ├── preflight-check.sh        # cek disk/network/tools
-│   ├── collect-test-result.sh    # adapter test report per stack
-│   ├── generate_test_report.py   # HTML report dari result.json
-│   ├── generate_deploy_report.py # HTML report dari deploy
-│   ├── pull-deploy-report.sh     # download artifact dari GitHub
-│   └── backup.sh                 # backup config sebelum deploy
+│   ├── init-project.sh              # Scaffold project baru
+│   ├── detect-stack.sh              # Auto-detect stack
+│   ├── read-stack.sh                # Baca field manifest
+│   ├── read-config.sh               # Baca field config.env
+│   ├── list-stacks.sh               # Daftar stack tersedia
+│   ├── preflight-check.sh           # Cek disk/network/tools
+│   ├── ci-check.sh                  # Parallel lint+test+security
+│   ├── collect-test-result.sh       # Adapter test report per stack
+│   ├── generate_test_report.py      # HTML test report
+│   ├── generate_deploy_report.py    # HTML deploy report
+│   ├── pull-deploy-report.sh        # Download deploy artifact
+│   ├── setup_runner.sh             # Setup VPS runner
+│   ├── backup.sh                    # Pre-deploy backup
+│   └── run-tests.sh                # Framework self-test
 ├── templates/
-│   ├── _common/                  # boilerplate shared (TODO.md, pre-push)
-│   ├── nextjs/                   # template + stack.env manifest
+│   ├── _common/                     # Shared: TODO.md, pre-push hook
+│   ├── nextjs/                       # + AGENTS.md, stack.env, ci.yml, githooks, etc
 │   ├── vue-nuxt/
 │   ├── node-api/
 │   ├── python/
 │   ├── mobile-expo/
-│   └── flutter/
-└── .github/workflows/ci.yml      # CI/CD pipeline template
+│   ├── flutter/                      # + starter code (lib/main.dart, app.dart, dll)
+│   └── go/
+├── tests/                            # bats self-test (33 test cases)
+└── .github/workflows/ci.yml         # CI/CD pipeline
 ```
 
 ---
 
-## ❓ FAQ
+## FAQ
 
-**Q: Bisakah saya pakai editor apapun?**
-A: Ya. VSCode, Vim, JetBrains, bahkan `nano`. Framework tidak peduli editor.
+**Q: Pakai editor apa?**
+A: Apapun. VSCode, Vim, JetBrains. Framework tidak peduli editor.
 
-**Q: Apakah framework ini bekerja di Windows?**
-A: Native Windows tidak support. Pakai WSL2 (Windows Subsystem for Linux) — sudah didukung.
+**Q: Bisa di Windows?**
+A: Pakai WSL2. Native Windows tidak support.
 
-**Q: Bisakah skip wizard dan commit manual?**
-A: Bisa, tapi tidak direkomendasikan:
-```bash
-git add .
-git commit -m "feat(auth): login Google"
-# TAPI: tidak ada SemVer bump, tidak ada changelog, tidak ada test run
-```
+**Q: Skip wizard, commit manual?**
+A: Bisa, tapi tidak ada SemVer bump, changelog, atau test otomatis.
 
-**Q: Bagaimana kalau saya mau pakai pnpm/bukan npm?**
-A: Otomatis dideteksi dari lockfile:
-- `pnpm-lock.yaml` → `pnpm install --frozen-lockfile`
-- `yarn.lock` → `yarn install --frozen-lockfile`
-- `bun.lock` → `bun install --frozen-lockfile`
-- `package-lock.json` → `npm ci`
+**Q: Pakai pnpm/bun/yarn?**
+A: Otomatis dideteksi dari lockfile (`pnpm-lock.yaml`, `bun.lock`, `yarn.lock`, `package-lock.json`).
 
-**Q: Bisakah saya deploy tanpa GitHub Actions?**
-A: Bisa. Setelah tes lokal lolos, copy manual ke VPS:
-```bash
-# Di VPS
-cd /opt/myapp
-git pull origin main
-docker compose -f docker-compose.prod.yml up -d --build
-```
+**Q: Deploy tanpa GitHub Actions?**
+A: Bisa. `git pull origin main && docker compose up -d --build` di VPS.
 
-**Q: Bagaimana kalau saya butuh custom command yang tidak ada di manifest?**
-A: Edit `templates/<stack>/stack.env`, tambah field, lalu panggil via `read-stack.sh`:
-```bash
-CUSTOM_CMD=$(bash scripts/read-stack.sh nextjs CUSTOM_CMD)
-eval "$CUSTOM_CMD"
-```
-
-**Q: Berapa lama setup pertama?**
-A: 5-10 menit untuk scaffold + config. 30-60 menit untuk setup VPS pertama kali.
-
----
-
-## 📚 Dokumentasi Tambahan
-
-- [AGENTS.md](AGENTS.md) — Aturan main kolaborasi AI
-- [WORKFLOW.md](WORKFLOW.md) — Filosofi Commit-First + alur lengkap
-- [ROADMAP.md](ROADMAP.md) — 6 langkah operasional harian
-- [STYLE_GUIDE.md](STYLE_GUIDE.md) — Standar kode per stack (6 stack)
-
----
-
-## 🆘 Butuh Bantuan?
-
-1. Cek **Troubleshooting** di atas
-2. Buka issue di repo GitHub dengan:
-   - Pesan error lengkap
-   - Output `bash scripts/preflight-check.sh`
-   - Output `bash scripts/detect-stack.sh`
-   - Versi framework (`cat VERSION`)
-
----
-
-**Selamat koding! 🎉**
+**Q: Tambah stack baru?**
+A: Buat folder `templates/<stack>/` + `AGENTS.md` + `stack.env`. Tidak perlu edit script pusat.
