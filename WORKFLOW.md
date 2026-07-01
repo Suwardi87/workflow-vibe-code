@@ -113,7 +113,7 @@ Field yang tersedia:
 |---|---|---|
 | `PROJECT_NAME` | `Vibe Code Workflow` | Nama project (untuk dokumentasi) |
 | `BANNER_NAME` | sama dengan PROJECT_NAME | Banner wizard `workflow-vibe-code.sh` |
-| `DEPLOY_PATH` | `/opt/frozen-pos` | Path deploy di VPS (diakses CI deploy job) |
+| `DEPLOY_PATH` | `/opt/app` | Path deploy di VPS (diakses CI deploy job) |
 | `DEPLOY_SUBREPOS` | (kosong) | Daftar sub-repo yang di-pull saat deploy |
 | `PROTECTED_BRANCHES` | `main master production` | Branch yang butuh `ALLOW_PROTECTED_PUSH=1` |
 | `CI_TRIGGER_BRANCHES` | `staging main` | Branch yang memicu GitHub Actions |

@@ -18,6 +18,37 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 FORMAT="${1:-}"
 
+# -----------------------------------------------------------------------------
+# Project mode: kalau tidak ada templates/ folder, cek root ./stack.env
+# Ini terjadi di project hasil scaffold (stack.env di-copy ke root, bukan ke templates/)
+# -----------------------------------------------------------------------------
+if [ ! -d "$ROOT_DIR/templates" ]; then
+    if [ -f "$ROOT_DIR/stack.env" ]; then
+        # shellcheck disable=SC1090,SC1091
+        set -a; source "$ROOT_DIR/stack.env"; set +a
+
+        # Cek DETECT_FILES — kalau ada, stack ini aktif
+        if [ -n "${DETECT_FILES:-}" ]; then
+            for df in $DETECT_FILES; do
+                if [ -f "$ROOT_DIR/$df" ]; then
+                    case "$FORMAT" in
+                        --display-name) printf '%s' "${DISPLAY_NAME:-${STACK_NAME:-unknown}}" ;;
+                        *) printf '%s' "${STACK_NAME:-unknown}" ;;
+                    esac
+                    exit 0
+                fi
+            done
+        fi
+    fi
+    # Tidak ada templates/ dan tidak ada root stack.env yang valid
+    case "$FORMAT" in
+        --display-name) echo "Unknown" ;;
+        --priority-list) echo "(no candidates)" ;;
+        *) echo "unknown" ;;
+    esac
+    exit 0
+fi
+
 # Kumpulkan semua kandidat stack yang match
 CANDIDATES=""
 

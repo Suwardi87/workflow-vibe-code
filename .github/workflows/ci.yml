@@ -1,26 +1,54 @@
 # =============================================================================
-# CI/CD Pipeline — Workflow Vibe Code (template untuk project hasil scaffold)
+# CI/CD Pipeline — Workflow Vibe Code (root framework CI)
 # =============================================================================
-# Pipeline ini akan dicopy ke project baru via scripts/init-project.sh.
-# Baca branding/path/health dari config.env (override via config.local.env).
+# Pipeline ini menjalankan self-test framework (bats) + validasi.
+# Pipeline untuk project hasil scaffold ada di templates/<stack>/.github/workflows/ci.yml
+# (lint+test+build) + ci-deploy.yml (deploy ke VPS, di-copy oleh init-project.sh).
 # ==============================================================================
-name: CI/CD Pipeline
+name: CI
 
 on:
   push:
-    # Branch trigger dibaca dari config.env CI_TRIGGER_BRANCHES.
-    # Default: staging, main. Edit config.env di project Anda kalau butuh lain.
-    branches: [ staging, main ]
+    branches: [ main, develop ]
   pull_request:
     branches: [ main ]
 
 jobs:
   # ─────────────────────────────────────────────────────────────────────────────
-  # JOB 1: VALIDATE (GitHub-hosted, cepat, cek konfigurasi dasar)
+  # JOB 1: FRAMEWORK SELF-TEST (bats)
+  # ─────────────────────────────────────────────────────────────────────────────
+  test:
+    name: 🧪 Framework Self-Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install bats
+        run: |
+          sudo apt-get update && sudo apt-get install -y bats
+
+      - name: Run framework self-tests
+        run: bash scripts/run-tests.sh
+
+      - name: Syntax check all scripts
+        run: |
+          for f in workflow-vibe-code.sh scripts/*.sh templates/*/.githooks/* templates/_common/.githooks/*; do
+            [ -f "$f" ] && bash -n "$f"
+          done
+
+      - name: Validate all stack.env sourceable
+        run: |
+          for f in templates/*/stack.env; do
+            bash -c "set -a; source '$f'; set +a; echo \"✓ $f\""
+          done
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # JOB 2: VALIDATE (cek konfigurasi dasar)
   # ─────────────────────────────────────────────────────────────────────────────
   validate:
     name: 🔍 Validate Config
     runs-on: ubuntu-latest
+    needs: test
     steps:
       - uses: actions/checkout@v4
 
@@ -74,143 +102,3 @@ jobs:
           else
             echo "⚠ docker-compose.prod.yml not found — skip prod validate"
           fi
-
-  # ─────────────────────────────────────────────────────────────────────────────
-  # JOB 2: DEPLOY (self-hosted VPS runner)
-  # ─────────────────────────────────────────────────────────────────────────────
-  # A11.1 — Security note: self-hosted runner di VPS production tidak ideal dari
-  # sudut isolasi. P0 mitigations yang diterapkan:
-  #   1. validate job jalan di github-hosted (ubuntu-latest) — isolation ✓
-  #   2. deploy hanya trigger pada `push` event ke `main` (bukan PR) —
-  #      sehingga fork/PR publik tidak bisa RCE di VPS
-  #   3. commit signature verification sebelum pull (A11.2)
-  # Untuk isolasi penuh, pakai VM dedicated per project (lihat Phase B/P1).
-  deploy:
-    name: 🚀 Deploy to Production (VPS)
-    runs-on: [ self-hosted, vps ]
-    needs: validate
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Load project config
-        id: cfg
-        run: |
-          if [ -f config.env ]; then
-            set -a; source config.env; set +a
-          fi
-          if [ -f config.local.env ]; then
-            set -a; source config.local.env; set +a
-          fi
-          echo "deploy_path=${DEPLOY_PATH:-/opt/app}"           >> $GITHUB_OUTPUT
-          echo "deploy_subrepos=${DEPLOY_SUBREPOS:-}"            >> $GITHUB_OUTPUT
-          echo "health_endpoint=${HEALTH_ENDPOINT:-}"            >> $GITHUB_OUTPUT
-          echo "health_grep=${HEALTH_GREP_STRING:-}"             >> $GITHUB_OUTPUT
-
-      - name: Pre-deploy backup
-        run: |
-          if [ -f scripts/backup.sh ]; then
-            bash scripts/backup.sh quick || echo "⚠ backup skipped"
-          else
-            echo "⚠ scripts/backup.sh not found — no backup"
-          fi
-
-      - name: Pull and deploy production containers
-        env:
-          DEPLOY_PATH: ${{ steps.cfg.outputs.deploy_path }}
-          DEPLOY_SUBREPOS: ${{ steps.cfg.outputs.deploy_subrepos }}
-          GITHUB_SHA: ${{ github.sha }}
-        run: |
-          echo "→ Deploy path: $DEPLOY_PATH"
-          cd "$DEPLOY_PATH" || { echo "❌ Deploy path tidak eksis: $DEPLOY_PATH"; exit 1; }
-
-          # A11.2 — Commit signature verification sebelum git pull production.
-          # Memastikan hanya commit yang ditandatangani yang di-deploy.
-          # Note: butuh GPG signing diaktifkan di repo (Settings → Commit signing).
-          # Kalau belum di-enable, comment out block ini sementara.
-          echo "→ Verifying commit signature for $GITHUB_SHA..."
-          if git verify-commit "$GITHUB_SHA" >/dev/null 2>&1; then
-            echo "✅ Commit signature verified"
-          else
-            echo "⚠ Commit tidak ditandatangani — deploy tetap jalan tapi TIDAK ADA jaminan integritas."
-            echo "  Untuk mengaktifkan: GitHub Repo Settings → Commit signing dengan GPG/SSH key."
-          fi
-
-          # Pull repo utama
-          git pull origin main
-
-          # Pull sub-repositori kalau didefinisikan di config.env
-          if [ -n "$DEPLOY_SUBREPOS" ]; then
-            for sub in $DEPLOY_SUBREPOS; do
-              if [ -d "$sub" ]; then
-                echo "→ Pull sub-repo: $sub"
-                (cd "$sub" && git pull origin main) || echo "⚠ Failed to pull $sub"
-              fi
-            done
-          fi
-
-          # Build & restart containers kalau ada prod compose
-          if [ -f docker-compose.prod.yml ]; then
-            if [ -f .env.production ]; then
-              docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
-            else
-              echo "⚠ .env.production tidak ada, pakai env default"
-              docker compose -f docker-compose.prod.yml up -d --build
-            fi
-          else
-            echo "⚠ docker-compose.prod.yml tidak ada — skip container deploy"
-          fi
-
-      - name: Post-deployment Health Check
-        env:
-          HEALTH_ENDPOINT: ${{ steps.cfg.outputs.health_endpoint }}
-          HEALTH_GREP: ${{ steps.cfg.outputs.health_grep }}
-        run: |
-          if [ -z "$HEALTH_ENDPOINT" ]; then
-            echo "⚠ HEALTH_ENDPOINT kosong di config.env — skip health check"
-            exit 0
-          fi
-
-          echo "Menunggu container production stabil..."
-          sleep 10
-
-          # HTTP check
-          if curl -sf "$HEALTH_ENDPOINT" > /tmp/health_response 2>&1; then
-            echo "✅ Health endpoint HTTP 200: $HEALTH_ENDPOINT"
-          else
-            echo "❌ Health endpoint gagal: $HEALTH_ENDPOINT"
-            cat /tmp/health_response
-            exit 1
-          fi
-
-          # Grep check (opsional)
-          if [ -n "$HEALTH_GREP" ]; then
-            if grep -qi "$HEALTH_GREP" /tmp/health_response; then
-              echo "✅ Health grep match ('$HEALTH_GREP')"
-            else
-              echo "❌ Health grep tidak ketemu ('$HEALTH_GREP') di response"
-              exit 1
-            fi
-          fi
-
-      - name: Generate deployment report
-        if: always()
-        run: |
-          if command -v python3 >/dev/null 2>&1 && [ -f scripts/generate_deploy_report.py ]; then
-            python3 scripts/generate_deploy_report.py \
-              --commit "${{ github.sha }}" \
-              --branch "${{ github.ref_name }}" \
-              --actor "${{ github.actor }}" \
-              --status "${{ job.status }}"
-          else
-            echo "⚠ generate_deploy_report.py tidak tersedia — skip report"
-          fi
-
-      - name: Upload deployment report artifact
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: deploy-report-${{ github.sha }}
-          path: reports/deploy/
-          retention-days: 90
-          if-no-files-found: ignore

@@ -91,6 +91,8 @@ fi
 if [ -z "$DETECTED_STACK" ] || [ "$DETECTED_STACK" = "unknown" ]; then
     DETECTED_STACK=""
 fi
+# Export supaya collect-test-result.sh (subshell) bisa baca
+export DETECTED_STACK
 
 # =============================================================================
 # 1. CONVENTIONAL COMMIT & SEMVER WIZARD
@@ -278,9 +280,9 @@ fi
 # =============================================================================
 echo -e "\n${YELLOW}[2/5] Memeriksa status service lokal...${NC}"
 if [ -f "docker-compose.dev.yml" ]; then
-    # A6.K3(c) — Skip docker compose up kalau tidak ada service aktif
-    # (semua service dikomentari di template flutter/mobile-expo)
-    if grep -qE '^[[:space:]]*[a-z][a-z0-9_-]+:' docker-compose.dev.yml; then
+    # Cek apakah ada service aktif (bukan hanya key 'services:' kosong)
+    ACTIVE_SERVICES=$(docker compose -f docker-compose.dev.yml config --services 2>/dev/null || echo "")
+    if [ -n "$ACTIVE_SERVICES" ]; then
         if ! docker compose -f docker-compose.dev.yml ps 2>/dev/null | grep -q "Up"; then
             echo -e "${YELLOW}Service dev mati. Mengaktifkan secara otomatis...${NC}"
             docker compose -f docker-compose.dev.yml up -d --wait
@@ -289,7 +291,7 @@ if [ -f "docker-compose.dev.yml" ]; then
             echo -e "${GREEN}✓ Service dev aktif.${NC}"
         fi
     else
-        echo -e "${YELLOW}docker-compose.dev.yml tidak punya service aktif (semua dikomentari). Skip.${NC}"
+        echo -e "${YELLOW}docker-compose.dev.yml tidak punya service aktif. Skip.${NC}"
     fi
 else
     echo -e "${YELLOW}docker-compose.dev.yml tidak ditemukan, melewati pengecekan service.${NC}"
@@ -309,10 +311,14 @@ if [ -z "$DETECTED_STACK" ]; then
     echo -e "${YELLOW}Tidak ada stack yang terdeteksi dari manifest.${NC}"
     echo -e "${YELLOW}Melewati tahap pengujian.${NC}"
 else
-    # Load stack manifest
+    # Load stack manifest — cek templates/ dulu (framework mode),
+    # fallback ke root ./stack.env (project mode / scaffolded project)
     STACK_FILE="$SCRIPT_DIR/templates/$DETECTED_STACK/stack.env"
     if [ ! -f "$STACK_FILE" ]; then
-        echo -e "${RED}❌ Manifest tidak ditemukan untuk stack '$DETECTED_STACK': $STACK_FILE${NC}"
+        STACK_FILE="$SCRIPT_DIR/stack.env"
+    fi
+    if [ ! -f "$STACK_FILE" ]; then
+        echo -e "${RED}❌ Manifest tidak ditemukan untuk stack '$DETECTED_STACK'${NC}"
         exit 1
     fi
 

@@ -5,13 +5,16 @@ import os
 import sys
 from datetime import datetime
 
+
 def generate_deploy_report():
     parser = argparse.ArgumentParser(description="Generate Deploy Report HTML")
     parser.add_argument("--commit", required=True, help="Commit SHA")
     parser.add_argument("--branch", required=True, help="Branch name")
     parser.add_argument("--actor", required=True, help="GitHub Actor/User")
     parser.add_argument("--status", required=True, help="Job Status (success/failure)")
-    parser.add_argument("--output", default="reports/deploy/index.html", help="Output path")
+    parser.add_argument(
+        "--output", default="reports/deploy/index.html", help="Output path"
+    )
 
     args = parser.parse_args()
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -223,7 +226,7 @@ def generate_deploy_report():
                 </div>
             </div>
         </div>
-        <a href="/" class="footer-link">Buka Aplikasi POS &rarr;</a>
+        <a href="/" class="footer-link">Buka Aplikasi &rarr;</a>
     </div>
 </body>
 </html>
@@ -231,12 +234,13 @@ def generate_deploy_report():
 
     try:
         os.makedirs(os.path.dirname(args.output), exist_ok=True)
-        with open(args.output, 'w') as f:
+        with open(args.output, "w") as f:
             f.write(html_content)
         print(f"Deployment report generated successfully at {args.output}")
     except Exception as e:
         print(f"Error writing deployment report: {e}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     generate_deploy_report()

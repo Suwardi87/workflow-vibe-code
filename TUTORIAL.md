@@ -127,7 +127,7 @@ Kalau mau pakai wizard SemVer + CI/CD:
 cp ~/devstack/www/workflow-vibe-code/workflow-vibe-code.sh .
 cp ~/devstack/www/workflow-vibe-code/config.env .
 mkdir -p scripts
-cp ~/devstack/www/workflow-vibe-code/scripts/{read-config.sh,list-stacks.sh,collect-test-result.sh,generate_test_report.py,generate_deploy_report.py,backup.sh,setup_runner.sh} scripts/
+cp ~/devstack/www/workflow-vibe-code/scripts/{read-config.sh,list-stacks.sh,detect-stack.sh,read-stack.sh,preflight-check.sh,collect-test-result.sh,ci-check.sh,run-tests.sh,pull-deploy-report.sh,generate_test_report.py,generate_deploy_report.py,backup.sh,setup_runner.sh} scripts/
 cp ~/devstack/www/workflow-vibe-code/{WORKFLOW.md,TUTORIAL.md,STYLE_GUIDE.md,ROADMAP.md} .
 
 # Setup .gitignore

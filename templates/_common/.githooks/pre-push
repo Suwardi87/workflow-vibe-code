@@ -13,12 +13,14 @@
 
 PROTECTED_BRANCHES="main master production"
 
+# Source config.env dulu (default), baru config.local.env (override)
+# Consistent dengan read-config.sh, workflow-vibe-code.sh, ci.yml
+# shellcheck disable=SC1090,SC1091
+if [ -f config.env ]; then
+    set -a; source config.env; set +a
+fi
 if [ -f config.local.env ]; then
-    VAL=$(bash -c "set -a; source config.local.env; set +a; printf '%s' \"\${PROTECTED_BRANCHES:-}\"")
-    [ -n "$VAL" ] && PROTECTED_BRANCHES="$VAL"
-elif [ -f config.env ]; then
-    VAL=$(bash -c "set -a; source config.env; set +a; printf '%s' \"\${PROTECTED_BRANCHES:-}\"")
-    [ -n "$VAL" ] && PROTECTED_BRANCHES="$VAL"
+    set -a; source config.local.env; set +a
 fi
 
 # --- Cek setiap ref yang akan di-push ---

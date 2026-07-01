@@ -5,6 +5,38 @@ Format: [Keep a Changelog](https://keepachangelog.com/) + [SemVer](https://semve
 
 ---
 
+## [v2.4.0] — 2026-07-01 — Critical Architecture Fixes
+
+### Fixed — P0 Critical (8 bugs)
+- **P0-1:** `detect-stack.sh` sekarang support project mode — baca root `./stack.env` kalau tidak ada `templates/` folder. Sebelumnya project hasil scaffold selalu return "unknown" → test & security scan DI-SKIP diam-diam
+- **P0-2:** `init-project.sh` sekarang copy semua script yang wizard butuhkan (detect-stack, read-stack, preflight-check, ci-check, pull-deploy-report, run-tests)
+- **P0-3:** `DETECTED_STACK` sekarang di-export → `collect-test-result.sh` bisa baca stack name di subshell
+- **P0-4:** `read-config.bats` fix: expects `/opt/app` (bukan `/opt/frozen-pos`)
+- **P0-5:** `WORKFLOW.md` fix: DEPLOY_PATH `/opt/app` (bukan `/opt/frozen-pos`)
+- **P0-6:** Root CI sekarang test framework sendiri (bats self-test job). Deploy pipeline dipisah ke `templates/_common/.github/workflows/ci-deploy.yml`
+- **P0-7:** `run-tests.sh --tap` arg parsing fixed — flag bisa di posisi manapun
+- **P0-8:** `run-tests.sh` exit message tidak lagi dead code (set -e → set -u)
+
+### Fixed — P1 High
+- **P1-10:** `pre-push` hook sekarang source both config.env + config.local.env (merge semantics, konsisten dengan semua script lain)
+
+### Fixed — P2/P3
+- `generate_test_report.py` & `generate_deploy_report.py`: hapus semua hardcoded "Frozen POS" / "Aplikasi POS"
+- `config.env`: DEPLOY_PATH default `/opt/app`, HEALTH_ENDPOINT kosong, contoh 7 stacks
+- `README.md`: update version 2.4.0, 7 stacks
+- `ci-check.sh --security-only`: fix command concat tanpa separator
+- `opencode.json`: `"template"` → `"prompt"` (commands tidak jalan sebelumnya)
+- `AGENTS.md`: stack list tambah flutter + go
+- `init-project.sh`: flutter auto-convert hyphen → underscore
+
+### Added
+- `STACK_NAME` field di semua 7 `stack.env` manifest (untuk project mode detection)
+- `templates/_common/.github/workflows/ci-deploy.yml` — deploy pipeline untuk project hasil scaffold
+- TUTORIAL.md rewrite: Jalur 1 (project baru) + Jalur 2 (existing, 3 stage bertahap)
+- `formatter: true` di opencode.json
+
+---
+
 ## [v2.3.0] — 2026-06-20 — Final Complete Release
 
 ### Added
@@ -117,7 +149,8 @@ Initial commit: enterprise vibe coding workflow framework.
 
 ---
 
-[Unreleased]: https://example.com/compare/v2.3.0/HEAD
+[Unreleased]: https://example.com/compare/v2.4.0/HEAD
+[v2.4.0]: https://example.com/releases/v2.4.0
 [v2.3.0]: https://example.com/releases/v2.3.0
 [v2.2.0]: https://example.com/releases/v2.2.0
 [v2.1.0]: https://example.com/releases/v2.1.0

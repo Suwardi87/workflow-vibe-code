@@ -26,6 +26,10 @@ fi
 
 STACK_FILE="$ROOT_DIR/templates/$STACK/stack.env"
 if [ ! -f "$STACK_FILE" ]; then
+    # Project mode: baca root ./stack.env kalau templates/ tidak ada
+    STACK_FILE="$ROOT_DIR/stack.env"
+fi
+if [ ! -f "$STACK_FILE" ]; then
     printf '%s' "$DEFAULT"
     exit 0
 fi

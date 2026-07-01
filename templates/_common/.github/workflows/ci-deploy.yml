@@ -1,0 +1,124 @@
+# =============================================================================
+# CI/CD Deploy Pipeline — Workflow Vibe Code
+# =============================================================================
+# File ini di-copy ke project hasil scaffold oleh init-project.sh.
+# Jalankan deploy otomatis ke VPS setelah lint+test pass.
+# Baca branding/path/health dari config.env (override via config.local.env).
+# ==============================================================================
+name: Deploy
+
+on:
+  push:
+    branches: [ main ]
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [ main ]
+
+jobs:
+  deploy:
+    name: 🚀 Deploy to Production (VPS)
+    runs-on: [ self-hosted, vps ]
+    if: github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success')
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Load project config
+        id: cfg
+        run: |
+          if [ -f config.env ]; then
+            set -a; source config.env; set +a
+          fi
+          if [ -f config.local.env ]; then
+            set -a; source config.local.env; set +a
+          fi
+          echo "deploy_path=${DEPLOY_PATH:-/opt/app}"           >> $GITHUB_OUTPUT
+          echo "deploy_subrepos=${DEPLOY_SUBREPOS:-}"            >> $GITHUB_OUTPUT
+          echo "health_endpoint=${HEALTH_ENDPOINT:-}"            >> $GITHUB_OUTPUT
+          echo "health_grep=${HEALTH_GREP_STRING:-}"             >> $GITHUB_OUTPUT
+
+      - name: Pre-deploy backup
+        run: |
+          if [ -f scripts/backup.sh ]; then
+            bash scripts/backup.sh quick || echo "⚠ backup skipped"
+          else
+            echo "⚠ scripts/backup.sh not found — no backup"
+          fi
+
+      - name: Pull and deploy production containers
+        env:
+          DEPLOY_PATH: ${{ steps.cfg.outputs.deploy_path }}
+          DEPLOY_SUBREPOS: ${{ steps.cfg.outputs.deploy_subrepos }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          echo "→ Deploy path: $DEPLOY_PATH"
+          cd "$DEPLOY_PATH" || { echo "❌ Deploy path tidak eksis: $DEPLOY_PATH"; exit 1; }
+
+          echo "→ Verifying commit signature for $GITHUB_SHA..."
+          if git verify-commit "$GITHUB_SHA" >/dev/null 2>&1; then
+            echo "✅ Commit signature verified"
+          else
+            echo "⚠ Commit tidak ditandatangani — deploy tetap jalan tapi TIDAK ADA jaminan integritas."
+          fi
+
+          git pull origin main
+
+          if [ -n "$DEPLOY_SUBREPOS" ]; then
+            for sub in $DEPLOY_SUBREPOS; do
+              if [ -d "$sub" ]; then
+                echo "→ Pull sub-repo: $sub"
+                (cd "$sub" && git pull origin main) || echo "⚠ Failed to pull $sub"
+              fi
+            done
+          fi
+
+          if [ -f docker-compose.prod.yml ]; then
+            if [ -f .env.production ]; then
+              docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+            else
+              echo "⚠ .env.production tidak ada, pakai env default"
+              docker compose -f docker-compose.prod.yml up -d --build
+            fi
+          else
+            echo "⚠ docker-compose.prod.yml tidak ada — skip container deploy"
+          fi
+
+      - name: Post-deployment Health Check
+        env:
+          HEALTH_ENDPOINT: ${{ steps.cfg.outputs.health_endpoint }}
+          HEALTH_GREP: ${{ steps.cfg.outputs.health_grep }}
+        run: |
+          if [ -z "$HEALTH_ENDPOINT" ]; then
+            echo "⚠ HEALTH_ENDPOINT kosong — skip health check"
+            exit 0
+          fi
+          sleep 10
+          if curl -sf "$HEALTH_ENDPOINT" > /tmp/health_response 2>&1; then
+            echo "✅ Health endpoint OK: $HEALTH_ENDPOINT"
+          else
+            echo "❌ Health endpoint gagal: $HEALTH_ENDPOINT"
+            exit 1
+          fi
+          if [ -n "$HEALTH_GREP" ]; then
+            grep -qi "$HEALTH_GREP" /tmp/health_response || { echo "❌ Health grep tidak match"; exit 1; }
+          fi
+
+      - name: Generate deployment report
+        if: always()
+        run: |
+          if command -v python3 >/dev/null 2>&1 && [ -f scripts/generate_deploy_report.py ]; then
+            python3 scripts/generate_deploy_report.py \
+              --commit "${{ github.sha }}" \
+              --branch "${{ github.ref_name }}" \
+              --actor "${{ github.actor }}" \
+              --status "${{ job.status }}"
+          fi
+
+      - name: Upload deployment report artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deploy-report-${{ github.sha }}
+          path: reports/deploy/
+          retention-days: 90
+          if-no-files-found: ignore

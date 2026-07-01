@@ -14,7 +14,7 @@
 #   bash scripts/run-tests.sh --tap            # TAP output (CI friendly)
 # ==============================================================================
 
-set -euo pipefail
+set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -41,8 +41,16 @@ else
     BATS_BIN="bats"
 fi
 
-FORMAT="${2:-}"
-TARGET="${1:-$TESTS_DIR}"
+# Parse args: support "--tap" as flag di posisi manapun
+FORMAT=""
+TARGET=""
+for arg in "$@"; do
+    case "$arg" in
+        --tap) FORMAT="--tap" ;;
+        *) TARGET="$arg" ;;
+    esac
+done
+TARGET="${TARGET:-$TESTS_DIR}"
 
 if [ ! -e "$TARGET" ]; then
     echo "❌ Target tidak ditemukan: $TARGET"
@@ -56,13 +64,13 @@ echo "Runner: $BATS_BIN"
 echo "Target: $TARGET"
 echo ""
 
-if [ "$FORMAT" = "--tap" ]; then
+if [ -n "$FORMAT" ]; then
     "$BATS_BIN" --tap "$TARGET"
 else
     "$BATS_BIN" --pretty "$TARGET"
 fi
-
 EXIT=$?
+
 echo ""
 if [ $EXIT -eq 0 ]; then
     echo "✅ All tests passed"

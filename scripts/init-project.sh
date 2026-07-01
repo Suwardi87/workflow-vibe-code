@@ -218,7 +218,10 @@ done
 # 5. Copy scripts (helper yang dipakai wizard)
 # =============================================================================
 mkdir -p "$NAME/scripts"
-for s in read-config.sh list-stacks.sh collect-test-result.sh generate_test_report.py generate_deploy_report.py backup.sh setup_runner.sh; do
+for s in read-config.sh list-stacks.sh detect-stack.sh read-stack.sh \
+         preflight-check.sh collect-test-result.sh ci-check.sh run-tests.sh \
+         pull-deploy-report.sh generate_test_report.py generate_deploy_report.py \
+         backup.sh setup_runner.sh; do
     if [ -f "$PARENT_DIR_ABS/scripts/$s" ]; then
         cp "$PARENT_DIR_ABS/scripts/$s" "$NAME/scripts/"
         chmod +x "$NAME/scripts/$s" 2>/dev/null || true
@@ -242,9 +245,37 @@ fi
 cat > "$NAME/opencode.json" << 'OPCJSON'
 {
     "$schema": "https://opencode.ai/config.json",
-    "instructions": ["AGENTS.md", "WORKFLOW.md", "TUTORIAL.md", "STYLE_GUIDE.md", "ROADMAP.md"]
+    "instructions": ["AGENTS.md", "WORKFLOW.md", "TUTORIAL.md", "STYLE_GUIDE.md", "ROADMAP.md"],
+    "skills": {
+        "paths": [".opencode/skills"]
+    },
+    "formatter": true,
+    "command": {
+        "review": {
+            "description": "Review recent code changes for quality and issues",
+            "prompt": "Review the most recent changes. Run git diff to see what changed. Check for: bugs, security issues, missing tests, style violations, and dead code. Report findings concisely."
+        },
+        "fix": {
+            "description": "Investigate and fix a reported bug",
+            "prompt": "Investigate and fix the reported issue. Read relevant code, identify root cause, implement fix, run tests to verify. The issue description follows this command."
+        },
+        "refactor": {
+            "description": "Refactor a specific file or module",
+            "prompt": "Refactor the target code. Keep behavior identical. Improve readability, structure, and follow existing patterns. Run tests after to confirm no regressions. The target follows this command."
+        },
+        "test": {
+            "description": "Generate or improve tests for specific code",
+            "prompt": "Write or improve tests for the specified code. Follow existing test patterns in the repo. Run the tests to verify they pass. The target follows this command."
+        }
+    }
 }
 OPCJSON
+
+# Copy .opencode/skills/ dari framework kalau ada
+if [ -d "$PARENT_DIR_ABS/.opencode/skills" ]; then
+    mkdir -p "$NAME/.opencode/skills"
+    cp -r "$PARENT_DIR_ABS/.opencode/skills/"* "$NAME/.opencode/skills/" 2>/dev/null || true
+fi
 
 # =============================================================================
 # 8. Init git + activate hooks (A8.3 fix)

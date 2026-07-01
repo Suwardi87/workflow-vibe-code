@@ -1,29 +1,40 @@
 #!/bin/bash
 # ==============================================================================
-# pre-commit hook — GATE lint dan typecheck
-# Commit DITOLAK jika ada error lint atau typecheck.
+# pre-commit hook — GATE lint dan typecheck (skip gracefully if not configured)
+# Commit DITOLAK hanya jika script ADA dan gagal. Skip jika belum dikonfigurasi.
 # ==============================================================================
 
 set -e
 
-echo -e "\033[0;34m🔍 [pre-commit] Menjalankan npm run lint...\033[0m"
+# Cek apakah script ada di package.json
+has_script() {
+    [ -f package.json ] && grep -q "\"$1\"" package.json
+}
 
-# Jalankan lint
-if ! npm run lint; then
-    echo -e "\033[0;31m❌ npm run lint GAGAL. Commit DITOLAK.\033[0m"
-    echo -e "\033[0;33m   Perbaiki error lint di atas, lalu commit ulang.\033[0m"
-    echo -e "\033[0;33m   (bypass darurat: git commit --no-verify — HANYA human)\033[0m"
-    exit 1
+echo -e "\033[0;34m🔍 [pre-commit] Menjalankan pre-commit checks...\033[0m"
+
+# Jalankan lint (skip kalau belum dikonfigurasi)
+if has-script lint; then
+    if ! npm run lint; then
+        echo -e "\033[0;31m❌ npm run lint GAGAL. Commit DITOLAK.\033[0m"
+        echo -e "\033[0;33m   Perbaiki error lint di atas, lalu commit ulang.\033[0m"
+        echo -e "\033[0;33m   (bypass darurat: git commit --no-verify — HANYA human)\033[0m"
+        exit 1
+    fi
+else
+    echo -e "\033[0;33m⚠ npm run lint belum dikonfigurasi — skip lint.\033[0m"
 fi
 
-echo -e "\033[0;34m🔍 [pre-commit] Menjalankan npm run typecheck...\033[0m"
-
-# Jalankan typecheck
-if ! npm run typecheck; then
-    echo -e "\033[0;31m❌ npm run typecheck GAGAL. Commit DITOLAK.\033[0m"
-    echo -e "\033[0;33m   Perbaiki error typecheck di atas, lalu commit ulang.\033[0m"
-    echo -e "\033[0;33m   (bypass darurat: git commit --no-verify — HANYA human)\033[0m"
-    exit 1
+# Jalankan typecheck (skip kalau belum dikonfigurasi)
+if has-script typecheck; then
+    if ! npm run typecheck; then
+        echo -e "\033[0;31m❌ npm run typecheck GAGAL. Commit DITOLAK.\033[0m"
+        echo -e "\033[0;33m   Perbaiki error typecheck di atas, lalu commit ulang.\033[0m"
+        echo -e "\033[0;33m   (bypass darurat: git commit --no-verify — HANYA human)\033[0m"
+        exit 1
+    fi
+else
+    echo -e "\033[0;33m⚠ npm run typecheck belum dikonfigurasi — skip typecheck.\033[0m"
 fi
 
 echo -e "\033[0;32m✅ Semua pengecekan lulus. Commit diizinkan.\033[0m"

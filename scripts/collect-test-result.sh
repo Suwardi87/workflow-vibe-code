@@ -71,6 +71,20 @@ parse_node_jest() {
         write_result "$total" "$passed" "$failed" "$duration" "Parsed from jest junit.xml"
         return 0
     fi
+    # Fallback: parse node-test.log untuk summary line
+    local log="$REPORT_DIR/node-test.log"
+    if [ -f "$log" ]; then
+        local passed=0 failed=0 duration=0.0
+        # Jest/Vitest format: "Tests: X passed, Y failed" atau "X passed, Y failed"
+        local summary
+        summary=$(grep -iE '(Tests:|[0-9]+ (passed|failed))' "$log" | tail -1 || echo "")
+        if [ -n "$summary" ]; then
+            passed=$(echo "$summary" | grep -oE '[0-9]+(?=\s*passed)' | head -1 || echo "$summary" | grep -oE '[0-9]+ passed' | grep -oE '[0-9]+' | head -1 || echo "0")
+            failed=$(echo "$summary" | grep -oE '[0-9]+(?=\s*failed)' | head -1 || echo "$summary" | grep -oE '[0-9]+ failed' | grep -oE '[0-9]+' | head -1 || echo "0")
+        fi
+        local total=$((passed + failed))
+        [ "$total" -gt 0 ] && write_result "$total" "$passed" "$failed" "$duration" "Parsed from node-test.log" && return 0
+    fi
     return 1
 }
 
@@ -154,6 +168,15 @@ case "$DETECTED_STACK" in
                 write_result 1 1 0 0.0 "Flutter: flutter-test.log not found, placeholder"
             else
                 write_result 1 0 1 0.0 "Flutter: flutter-test.log not found, placeholder"
+            fi
+        }
+        ;;
+    go)
+        parse_go_test || {
+            if [ "$TESTS_PASSED" = "true" ]; then
+                write_result 1 1 0 0.0 "Go: go-test.log not found, placeholder"
+            else
+                write_result 1 0 1 0.0 "Go: go-test.log not found, placeholder"
             fi
         }
         ;;

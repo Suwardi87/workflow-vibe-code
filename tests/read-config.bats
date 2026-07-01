@@ -15,7 +15,7 @@
     run bash "$BATS_TEST_DIRNAME/../scripts/read-config.sh" DEPLOY_PATH
     [ "$status" -eq 0 ]
     [ -n "$output" ]
-    [ "$output" = "/opt/frozen-pos" ]
+    [ "$output" = "/opt/app" ]
 }
 
 @test "read-config dengan default fallback untuk key yang tidak ada" {

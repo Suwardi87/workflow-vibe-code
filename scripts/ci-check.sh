@@ -33,10 +33,13 @@ if [ -z "$DETECTED_STACK" ] || [ "$DETECTED_STACK" = "unknown" ]; then
     exit 1
 fi
 
-# Load manifest
+# Load manifest — cek templates/ dulu (framework mode), fallback ke root ./stack.env (project mode)
 STACK_FILE="$ROOT_DIR/templates/$DETECTED_STACK/stack.env"
 if [ ! -f "$STACK_FILE" ]; then
-    echo -e "${RED}❌ Manifest tidak ditemukan: $STACK_FILE${NC}"
+    STACK_FILE="$SCRIPT_DIR/../stack.env"
+fi
+if [ ! -f "$STACK_FILE" ]; then
+    echo -e "${RED}❌ Manifest tidak ditemukan untuk stack '$DETECTED_STACK'${NC}"
     exit 1
 fi
 # shellcheck disable=SC1090,SC1091
@@ -82,7 +85,9 @@ case "$MODE" in
         run_task "TEST" "${TEST_CMD:-}" "reports/test/test.log" || TEST_OK=false
         ;;
     --security-only)
-        run_task "SECURITY" "${SECURITY_AUDIT_CMD:-}${SECURITY_EXTRA_CMD:-}" "reports/security/security.log" || SECURITY_OK=false
+        SECURITY_COMB="${SECURITY_AUDIT_CMD:-}"
+        [ -n "${SECURITY_EXTRA_CMD:-}" ] && SECURITY_COMB="${SECURITY_COMB:+$SECURITY_COMB; }${SECURITY_EXTRA_CMD}"
+        run_task "SECURITY" "$SECURITY_COMB" "reports/security/security.log" || SECURITY_OK=false
         ;;
     all|"")
         # C8 — jalankan lint, test, security paralel

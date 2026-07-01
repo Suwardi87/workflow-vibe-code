@@ -14,7 +14,7 @@
 set -euo pipefail
 
 REPORT_DIR="${REPORT_DIR:-reports/deploy}"
-WORKFLOW_NAME="${WORKFLOW_NAME:-CI/CD Pipeline}"
+WORKFLOW_NAME="${WORKFLOW_NAME:-Deploy}"
 
 cmd_list() {
     echo "10 run terbaru workflow '$WORKFLOW_NAME':"
